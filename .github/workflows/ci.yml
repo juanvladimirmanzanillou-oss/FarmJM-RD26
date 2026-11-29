@@ -1,0 +1,41 @@
+name: FarmJM CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Compilación, Pruebas y Empaquetado
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar proyecto
+        run: mvn compile -B
+
+      - name: Ejecutar pruebas unitarias
+        run: mvn test -B
+
+      - name: Empaquetar JAR ejecutable
+        run: mvn package -DskipTests -B
+
+      - name: Publicar artefacto compilado
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: farmjm-ejecutable
+          path: target/farmjm-*.jar
+          retention-days: 7

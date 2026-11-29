@@ -254,7 +254,7 @@ async function vistaUsuarios(el) {
 // ---------------------------------------------------------------- Reportes
 async function vistaReportes(el) {
   const hoy = new Date().toISOString().slice(0, 10), mes = hoy.slice(0, 8) + '01';
-  const contenido = { Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos', Supervisor: 'Ventas de todos los usuarios e inventario crítico' }[yo.rol] || 'Sus propias ventas';
+  const contenido = { Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos', Supervisor: 'Ventas de todos los usuarios e inventario crítico', Visitante: 'Ventas de todos los usuarios (con nombres ocultos) e inventario crítico' }[yo.rol] || 'Sus propias ventas';
   el.innerHTML = `<h1>Reportes</h1><p class="muted">Genere un PDF con encabezado (sistema, fecha y usuario) y filtro por fechas.</p>
     <div class="panel" style="max-width:520px;margin-top:.8rem"><label>CONTENIDO SEGÚN SU ROL</label><p>${esc(contenido)}.</p>
     <div class="fila"><div><label for="d1">DESDE</label><input id="d1" type="date" value="${mes}"></div><div><label for="d2">HASTA</label><input id="d2" type="date" value="${hoy}"></div></div>

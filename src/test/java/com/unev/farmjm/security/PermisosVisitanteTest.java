@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Pruebas unitarias del rol Visitante (modo demostración de la versión web): solo lectura. */
+/** Pruebas unitarias del rol Visitante (modo demostración de la versión web): ve todo, no modifica nada. */
 class PermisosVisitanteTest {
 
     private static Usuario visitante() {
@@ -15,32 +15,30 @@ class PermisosVisitanteTest {
     }
 
     @Test
-    @DisplayName("UT-VIS-1 El Visitante solo puede ver Dashboard, Inventario y la pantalla del POS")
-    void soloVeTresModulos() {
+    @DisplayName("UT-VIS-1 El Visitante puede ver todos los módulos del sistema")
+    void veTodosLosModulos() {
         Usuario v = visitante();
-        assertTrue(Permisos.puede(v, Modulo.DASHBOARD, Accion.VER));
-        assertTrue(Permisos.puede(v, Modulo.INVENTARIO, Accion.VER));
-        assertTrue(Permisos.puede(v, Modulo.POS, Accion.VER));
+        for (Modulo m : Modulo.values()) assertTrue(Permisos.puede(v, m, Accion.VER), m.name());
     }
 
     @Test
-    @DisplayName("UT-VIS-2 El Visitante no puede crear, editar, eliminar ni reportar en ningún módulo")
+    @DisplayName("UT-VIS-2 El Visitante no puede crear, editar ni eliminar en ningún módulo")
     void nuncaModifica() {
         Usuario v = visitante();
         for (Modulo m : Modulo.values()) {
             assertFalse(Permisos.puede(v, m, Accion.CREAR), m + " CREAR");
             assertFalse(Permisos.puede(v, m, Accion.EDITAR), m + " EDITAR");
             assertFalse(Permisos.puede(v, m, Accion.ELIMINAR), m + " ELIMINAR");
-            assertFalse(Permisos.puede(v, m, Accion.REPORTAR), m + " REPORTAR");
         }
     }
 
     @Test
-    @DisplayName("UT-VIS-3 El Visitante no ve Clientes, Caja, Reportes, Usuarios ni Auditoría")
-    void modulosSensiblesCerrados() {
+    @DisplayName("UT-VIS-3 El Visitante solo puede reportar en Reportes")
+    void soloReportaEnReportes() {
         Usuario v = visitante();
-        for (Modulo m : new Modulo[]{Modulo.CLIENTES, Modulo.CAJA, Modulo.REPORTES, Modulo.USUARIOS, Modulo.AUDITORIA, Modulo.COMPRAS, Modulo.RECETAS, Modulo.DEVOLUCIONES}) {
-            assertFalse(Permisos.puede(v, m, Accion.VER), m.name());
+        assertTrue(Permisos.puede(v, Modulo.REPORTES, Accion.REPORTAR));
+        for (Modulo m : Modulo.values()) {
+            if (m != Modulo.REPORTES) assertFalse(Permisos.puede(v, m, Accion.REPORTAR), m.name());
         }
     }
 

@@ -74,12 +74,11 @@ public final class Permisos {
         inv.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
         MATRIZ.put(ENCARGADO_INVENTARIO, inv);
 
-        // Visitante (modo demostración): solo puede VER el dashboard, el inventario y la pantalla del POS.
-        // No tiene clientes, caja, reportes, usuarios ni auditoría, y no puede crear, editar ni eliminar nada.
+        // Visitante (modo demostración): puede VER todos los módulos y generar el reporte PDF, pero no crear, editar
+        // ni eliminar nada. Los datos personales y los nombres de usuario se enmascaran (ver Ocultar).
         Map<Modulo, Set<Accion>> vis = new EnumMap<>(Modulo.class);
-        vis.put(Modulo.DASHBOARD, EnumSet.of(Accion.VER));
-        vis.put(Modulo.POS, EnumSet.of(Accion.VER));
-        vis.put(Modulo.INVENTARIO, EnumSet.of(Accion.VER));
+        for (Modulo m : Modulo.values()) vis.put(m, EnumSet.of(Accion.VER));
+        vis.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
         MATRIZ.put(VISITANTE, vis);
     }
 

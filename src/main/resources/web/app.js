@@ -44,6 +44,19 @@ function vistaLogin(aviso) {
     catch (e) { $('#e').textContent = e.message; $('#c').value = ''; b.disabled = false; }
   };
   $('#u').focus();
+  // Modo demostración: si el servidor lo permite, se ofrece entrar como visitante (solo lectura).
+  api('/demo').then(d => {
+    if (!d.disponible) return;
+    const p = document.createElement('div');
+    p.innerHTML = '<p class="muted" style="text-align:center;margin:.8rem 0 .4rem">o</p><button type="button" class="btn" id="demo" style="width:100%">Ver el proyecto sin iniciar sesión</button>'
+      + '<p class="muted" style="text-align:center">Modo demostración: solo lectura, sin usuario ni contraseña.</p>';
+    $('#f').appendChild(p);
+    $('#demo').onclick = async () => {
+      $('#demo').disabled = true;
+      try { const r = await api('/demo', { cuerpo: {} }); token = r.token; sessionStorage.setItem('fjm_token', token); yo = r; vistaApp(); }
+      catch (e) { $('#e').textContent = e.message; $('#demo').disabled = false; }
+    };
+  }).catch(() => { /* sin modo demostración */ });
 }
 
 function vistaDosFactores(r) {
@@ -83,7 +96,7 @@ const MODULOS = [
 function vistaApp() {
   const lista = MODULOS.filter(m => puede(m[0], 'VER'));
   $('#app').innerHTML = `<div class="shell"><header class="top"><span class="t" id="tit"></span><span class="sp"></span>
-    <span class="chip">${esc(yo.rol)}</span><span class="quien muted">${esc(yo.nombre)}</span></header>
+    ${yo.demo ? '<span class="chip" style="background:#FEF3C7;color:#92400E">Modo demostración · solo lectura</span>' : ''}<span class="chip">${esc(yo.rol)}</span><span class="quien muted">${esc(yo.nombre)}</span></header>
     <nav class="side" aria-label="Principal"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
     ${lista.map(m => `<button class="nav" data-m="${m[0]}" title="${esc(m[1])}"><span class="ico">${m[2]}</span><span class="tx">${esc(m[1])}</span></button>`).join('')}
     <div class="pie"><b>${esc(yo.nombre)}</b>${esc(yo.rol)}</div><button class="salir" id="s" title="Cerrar sesión">⎋ <span class="tx">Cerrar sesión</span></button></nav>
@@ -290,7 +303,7 @@ async function vistaPos(el) {
   const [meds, cfg] = await Promise.all([api('/medicamentos'), api('/pos')]);
   const carrito = new Map();
   let metodo = 'Efectivo';
-  el.innerHTML = `<h1>Punto de Venta</h1>${cfg.caja.abierta ? '' : '<p class="err">La caja está cerrada. Ábrala en el módulo Caja para poder facturar.</p>'}
+  el.innerHTML = `<h1>Punto de Venta</h1>${yo.demo ? '<p class="muted">Modo demostración: puede explorar el catálogo y armar una orden, pero no procesar facturas.</p>' : cfg.caja.abierta ? '' : '<p class="err">La caja está cerrada. Ábrala en el módulo Caja para poder facturar.</p>'}
     <div class="pos"><div><input id="q" placeholder="Buscar medicamento por nombre, código o principio activo" aria-label="Buscar"><div class="cat" id="cat"></div></div>
     <div class="orden"><h2>Orden de venta</h2><div class="cuerpo"><label for="tc">TIPO DE COMPROBANTE (NCF)</label><select id="tc">${cfg.comprobantes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
     <div id="lin"></div><label for="ds">DESCUENTO</label><select id="ds"><option value="0">Sin descuento</option>${cfg.descuentos.map(d => `<option value="${d.id}" data-p="${d.porcentaje}">${esc(d.nombre)}</option>`).join('')}</select>

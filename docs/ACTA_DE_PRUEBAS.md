@@ -6,7 +6,7 @@
 | Campo | Valor |
 |---|---|
 | Proyecto evaluado | FarmJM — Sistema Integral de Farmacia |
-| Autor del proyecto | Juan Vladimir |
+| Autor del proyecto | Juan Manzanillo |
 | Compañero evaluador (nombre) | |
 | Fecha y hora | |
 | Versión evaluada (etiqueta de la release) | |

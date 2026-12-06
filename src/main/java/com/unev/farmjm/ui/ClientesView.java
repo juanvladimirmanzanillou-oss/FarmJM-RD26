@@ -5,6 +5,7 @@ import com.unev.farmjm.model.Cliente;
 import com.unev.farmjm.security.Accion;
 import com.unev.farmjm.security.Modulo;
 import com.unev.farmjm.security.Permisos;
+import com.unev.farmjm.security.Ocultar;
 import com.unev.farmjm.service.ClienteService;
 import com.unev.farmjm.util.Async;
 import javafx.beans.property.SimpleStringProperty;
@@ -31,10 +32,10 @@ public class ClientesView extends VBox implements Refrescable {
     public ClientesView() {
         setSpacing(14);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        tabla.getColumns().add(col("Nombre", Cliente::getNombre));
-        tabla.getColumns().add(col("Cédula / RNC", Cliente::getCedulaRnc));
-        tabla.getColumns().add(col("Teléfono", Cliente::getTelefono));
-        tabla.getColumns().add(col("Correo", Cliente::getEmail));
+        tabla.getColumns().add(col("Nombre", c -> Permisos.esVisitante(Estado.usuario) ? "Cliente de demostración " + c.getIdCliente() : c.getNombre()));
+        tabla.getColumns().add(col("Cédula / RNC", c -> Permisos.esVisitante(Estado.usuario) ? Ocultar.documento(c.getCedulaRnc()) : c.getCedulaRnc()));
+        tabla.getColumns().add(col("Teléfono", c -> Permisos.esVisitante(Estado.usuario) ? Ocultar.telefono(c.getTelefono()) : c.getTelefono()));
+        tabla.getColumns().add(col("Correo", c -> Permisos.esVisitante(Estado.usuario) ? Ocultar.email(c.getEmail()) : c.getEmail()));
         Responsive.columnasPrincipales(tabla, "Nombre", "Teléfono");
         VBox.setVgrow(tabla, Priority.ALWAYS);
 

@@ -19,7 +19,7 @@ public final class Permisos {
     public static final String FARMACEUTICO = "Farmacéutico";
     public static final String CAJERO = "Cajero";
     public static final String ENCARGADO_INVENTARIO = "Encargado de Inventario";
-    /** Rol del modo demostración de la versión web: solo lectura, sin usuario ni contraseña. */
+    /** Rol del modo demostración web y de escritorio: solo lectura, sin usuario ni contraseña. */
     public static final String VISITANTE = "Visitante";
 
     private static final Map<String, Map<Modulo, Set<Accion>>> MATRIZ = new java.util.LinkedHashMap<>();

@@ -11,6 +11,8 @@ services:
         value: "10000"
       - key: FARMJM_WEB_HOST
         value: "0.0.0.0"
+      - key: FARMJM_MODO_DEMO
+        value: "false"
       - key: FARMJM_SECURITY_TOTP_ENCRYPTION_KEY
         sync: false
       - key: FARMJM_DB_URL

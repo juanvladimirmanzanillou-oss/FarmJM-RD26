@@ -2,6 +2,9 @@ package com.unev.farmjm.ui;
 
 import com.unev.farmjm.Estado;
 import com.unev.farmjm.model.*;
+import com.unev.farmjm.security.Accion;
+import com.unev.farmjm.security.Modulo;
+import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.service.FacturaService;
 import com.unev.farmjm.service.MedicamentoService;
 import com.unev.farmjm.util.Async;
@@ -220,6 +223,9 @@ public class PosView extends StackPane implements Refrescable {
         btnProcesar.getStyleClass().add("process-btn");
         btnProcesar.setMaxWidth(Double.MAX_VALUE);
         btnProcesar.setOnAction(e -> procesar());
+        boolean puedeFacturar = Permisos.puede(Estado.usuario, Modulo.POS, Accion.CREAR);
+        btnProcesar.setVisible(puedeFacturar);
+        btnProcesar.setManaged(puedeFacturar);
 
         VBox pie = new VBox(10, pagos, btnProcesar);
         pie.setPadding(new Insets(0, 16, 16, 16));
@@ -367,6 +373,7 @@ public class PosView extends StackPane implements Refrescable {
 
     /** Procesa la factura: asigna NCF, descuenta stock, registra el pago y deja constancia en el log (todo en MySQL). */
     public void procesar() {
+        if (!Permisos.puede(Estado.usuario, Modulo.POS, Accion.CREAR)) return;
         if (!Estado.cajaAbierta.get()) {
             Ui.info("Caja cerrada", "Debe abrir la caja antes de facturar.");
             return;

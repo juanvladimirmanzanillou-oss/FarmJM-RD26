@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Pruebas unitarias del rol Visitante (modo demostración de la versión web): ve todo, no modifica nada. */
+/** Pruebas unitarias del rol Visitante (modo demostración): ve todo, no modifica nada. */
 class PermisosVisitanteTest {
 
     private static Usuario visitante() {

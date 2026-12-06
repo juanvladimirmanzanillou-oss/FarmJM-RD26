@@ -35,12 +35,12 @@ public class UsuariosView extends VBox implements Refrescable {
     public UsuariosView() {
         setSpacing(14);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        tabla.getColumns().add(col("Usuario", Usuario::getUsername));
-        tabla.getColumns().add(col("Nombre", Usuario::getNombreCompleto));
+        tabla.getColumns().add(col("Usuario", u -> Permisos.esVisitante(Estado.usuario) ? "personal-demo" : u.getUsername()));
+        tabla.getColumns().add(col("Nombre", u -> Permisos.esVisitante(Estado.usuario) ? "Personal de demostración" : u.getNombreCompleto()));
         tabla.getColumns().add(col("Rol", u -> u.getRol().getNombre()));
         tabla.getColumns().add(col("Estado", u -> u.isActivo() ? "Activo" : "Desactivado"));
-        tabla.getColumns().add(col("2FA", u -> u.isTotpActivo() ? "Activo" : "Pendiente"));
-        tabla.getColumns().add(col("Bloqueo", u -> u.estaBloqueado() ? "Hasta " + Fmt.fechaHora(u.getBloqueadoHasta()) : "-"));
+        tabla.getColumns().add(col("2FA", u -> Permisos.esVisitante(Estado.usuario) ? "No disponible" : u.isTotpActivo() ? "Activo" : "Pendiente"));
+        tabla.getColumns().add(col("Bloqueo", u -> Permisos.esVisitante(Estado.usuario) ? "No disponible" : u.estaBloqueado() ? "Hasta " + Fmt.fechaHora(u.getBloqueadoHasta()) : "-"));
         Responsive.columnasPrincipales(tabla, "Usuario", "Rol", "Estado");
         VBox.setVgrow(tabla, Priority.ALWAYS);
 
@@ -50,7 +50,13 @@ public class UsuariosView extends VBox implements Refrescable {
         editar.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         reset.disableProperty().bind(tabla.getSelectionModel().selectedItemProperty().isNull());
         boolean puede = Permisos.puede(Estado.usuario, Modulo.USUARIOS, Accion.CREAR);
-        nuevo.setDisable(!puede);
+        nuevo.setVisible(puede);
+        nuevo.setManaged(puede);
+        boolean puedeEditar = Permisos.puede(Estado.usuario, Modulo.USUARIOS, Accion.EDITAR);
+        editar.setVisible(puedeEditar);
+        editar.setManaged(puedeEditar);
+        reset.setVisible(puedeEditar);
+        reset.setManaged(puedeEditar);
 
         FlowPane barra = new FlowPane(10, 10, nuevo, editar, reset);
         barra.getStyleClass().add("toolbar");

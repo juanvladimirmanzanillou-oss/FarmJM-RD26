@@ -3,6 +3,8 @@ package com.unev.farmjm.ui;
 import com.unev.farmjm.Estado;
 import com.unev.farmjm.dao.BitacoraDAO.Acceso;
 import com.unev.farmjm.model.LogActividad;
+import com.unev.farmjm.security.Permisos;
+import com.unev.farmjm.security.Ocultar;
 import com.unev.farmjm.service.BitacoraService;
 import com.unev.farmjm.util.Async;
 import com.unev.farmjm.util.Fmt;
@@ -33,17 +35,17 @@ public class AuditoriaView extends VBox implements Refrescable {
         TableView<LogActividad> t = new TableView<>(Estado.logs);
         t.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         t.getColumns().add(col("Fecha y hora", l -> l.getFecha().format(DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm:ss a"))));
-        t.getColumns().add(col("Usuario", l -> l.getUsuario().getNombreCompleto()));
+        t.getColumns().add(col("Usuario", l -> Permisos.esVisitante(Estado.usuario) ? "Personal de farmacia" : l.getUsuario().getNombreCompleto()));
         t.getColumns().add(col("Módulo", l -> l.getModulo()));
-        t.getColumns().add(col("Acción", l -> l.getAccion()));
+        t.getColumns().add(col("Acción", l -> Permisos.esVisitante(Estado.usuario) ? "Actividad registrada" : l.getAccion()));
         Responsive.columnasPrincipales(t, "Módulo", "Acción");
 
         TableView<Acceso> b = new TableView<>(accesos);
         b.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         b.getColumns().add(colA("Fecha y hora", a -> Fmt.fechaHora(a.fecha())));
-        b.getColumns().add(colA("Usuario", Acceso::usuario));
+        b.getColumns().add(colA("Usuario", a -> Permisos.esVisitante(Estado.usuario) ? Ocultar.usuario(a.usuario()) : a.usuario()));
         b.getColumns().add(colA("Resultado", Acceso::resultado));
-        b.getColumns().add(colA("Detalle", a -> a.detalle() == null ? "" : a.detalle()));
+        b.getColumns().add(colA("Detalle", a -> Permisos.esVisitante(Estado.usuario) ? "Registro de demostración" : a.detalle() == null ? "" : a.detalle()));
         Responsive.columnasPrincipales(b, "Usuario", "Resultado", "Detalle");
 
         Tab tActividad = new Tab("Actividad del sistema", t);

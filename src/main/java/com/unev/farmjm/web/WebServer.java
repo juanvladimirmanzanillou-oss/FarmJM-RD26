@@ -137,9 +137,10 @@ public class WebServer {
         } else if (ruta.equals("/clientes") && metodo.equals("GET")) {
             List<Object> l = new ArrayList<>();
             for (Cliente c : clientes.listar(u)) {
-                l.add(mapa("id", c.getIdCliente(), "nombre", c.getNombre(), "doc", nz(Permisos.esVisitante(u) ? Ocultar.documento(c.getCedulaRnc()) : c.getCedulaRnc()),
-                        "telefono", nz(Permisos.esVisitante(u) ? Ocultar.telefono(c.getTelefono()) : c.getTelefono()),
-                        "email", nz(Permisos.esVisitante(u) ? Ocultar.email(c.getEmail()) : c.getEmail())));
+                boolean demo = Permisos.esVisitante(u);
+                l.add(mapa("id", c.getIdCliente(), "nombre", demo ? "Cliente de demostración " + c.getIdCliente() : c.getNombre(), "doc", nz(demo ? Ocultar.documento(c.getCedulaRnc()) : c.getCedulaRnc()),
+                        "telefono", nz(demo ? Ocultar.telefono(c.getTelefono()) : c.getTelefono()),
+                        "email", nz(demo ? Ocultar.email(c.getEmail()) : c.getEmail())));
             }
             enviar(ex, 200, l);
         } else if (ruta.equals("/clientes") && metodo.equals("POST")) {
@@ -157,9 +158,9 @@ public class WebServer {
             List<Object> l = new ArrayList<>();
             for (Usuario x : usuarios.listar(u)) {
                 boolean dm = Permisos.esVisitante(u);
-                l.add(mapa("id", x.getIdUsuario(), "username", dm ? Ocultar.usuario(x.getUsername()) : x.getUsername(), "nombre", x.getNombre(), "apellido", x.getApellido(),
+                l.add(mapa("id", x.getIdUsuario(), "username", dm ? "personal-demo" : x.getUsername(), "nombre", dm ? "Personal de demostración" : x.getNombre(), "apellido", dm ? "" : x.getApellido(),
                         "email", nz(dm ? Ocultar.email(x.getEmail()) : x.getEmail()), "licencia", nz(dm ? Ocultar.documento(x.getLicencia()) : x.getLicencia()), "rolId", x.getRol().getIdRol(), "rol", x.getRol().getNombre(),
-                        "activo", x.isActivo(), "totp", x.isTotpActivo(), "bloqueado", x.estaBloqueado()));
+                        "activo", x.isActivo(), "totp", dm ? false : x.isTotpActivo(), "bloqueado", dm ? false : x.estaBloqueado()));
             }
             enviar(ex, 200, l);
         } else if (ruta.equals("/usuarios") && metodo.equals("POST")) {
@@ -245,7 +246,7 @@ public class WebServer {
         if (demos.size() >= MAX_SESIONES_DEMO) {
             demos.stream().min(Comparator.comparingLong(e -> e.getValue().expira())).ifPresent(e -> sesiones.remove(e.getKey()));
         }
-        Usuario v = new Usuario(0, "Visitante", "(demo)", "", "visitante", "", new Rol(0, Permisos.VISITANTE, "Modo demostración (solo lectura)"), true);
+        Usuario v = new Usuario(0, "Juan", "Manzanillo", "", "demo-visitante", "", new Rol(0, Permisos.VISITANTE, "Modo demostración (solo lectura)"), true);
         String t = nuevoToken();
         sesiones.put(t, new Sesion(v, ahora() + DURACION_DEMO));
         Map<String, Object> r = infoUsuario(v);
@@ -364,7 +365,7 @@ public class WebServer {
         List<Object> pastel = new ArrayList<>();
         d.pastel().forEach((a, v) -> pastel.add(mapa("etiqueta", a, "valor", v)));
         List<Object> mov = new ArrayList<>();
-        for (Movimiento m : d.movimientos()) mov.add(mapa("fecha", Fmt.fechaHora(m.fecha()), "usuario", demo ? Ocultar.usuario(m.usuario()) : m.usuario(), "modulo", m.modulo(), "accion", limpio.apply(m.accion())));
+        for (Movimiento m : d.movimientos()) mov.add(mapa("fecha", Fmt.fechaHora(m.fecha()), "usuario", demo ? "Personal de farmacia" : m.usuario(), "modulo", m.modulo(), "accion", demo ? "Actividad registrada" : limpio.apply(m.accion())));
         return mapa("subtitulo", d.subtitulo(), "kpis", k, "tituloBarras", d.tituloBarras(), "barras", barras,
                 "tituloPastel", d.tituloPastel(), "pastel", pastel, "movimientos", mov);
     }
@@ -374,11 +375,11 @@ public class WebServer {
         UnaryOperator<String> limpio = sinUsuarios(u);
         List<Object> act = new ArrayList<>();
         for (LogActividad l : bitacora.actividad(u, 100)) {
-            act.add(mapa("fecha", Fmt.fechaHora(l.getFecha()), "usuario", l.getUsuario().getNombreCompleto(), "modulo", l.getModulo(), "accion", limpio.apply(l.getAccion())));
+            act.add(mapa("fecha", Fmt.fechaHora(l.getFecha()), "usuario", demo ? "Personal de farmacia" : l.getUsuario().getNombreCompleto(), "modulo", l.getModulo(), "accion", demo ? "Actividad registrada" : limpio.apply(l.getAccion())));
         }
         List<Object> acc = new ArrayList<>();
         for (BitacoraDAO.Acceso a : bitacora.recientes(u, 100)) {
-            acc.add(mapa("fecha", Fmt.fechaHora(a.fecha()), "usuario", demo ? Ocultar.usuario(a.usuario()) : a.usuario(), "resultado", a.resultado(), "detalle", limpio.apply(nz(a.detalle()))));
+            acc.add(mapa("fecha", Fmt.fechaHora(a.fecha()), "usuario", demo ? Ocultar.usuario(a.usuario()) : a.usuario(), "resultado", a.resultado(), "detalle", demo ? "Registro disponible en la demostración" : limpio.apply(nz(a.detalle()))));
         }
         return mapa("actividad", act, "accesos", acc);
     }

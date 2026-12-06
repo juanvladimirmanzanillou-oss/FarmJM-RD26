@@ -74,7 +74,7 @@ public class Estado {
     }
 
     public static void cerrarSesion() {
-        if (usuario != null) Auditoria.registrar(usuario, "Sesión", "Cierre de sesión de " + usuario.getNombreCompleto());
+        if (usuario != null && !Permisos.esVisitante(usuario)) Auditoria.registrar(usuario, "Sesión", "Cierre de sesión de " + usuario.getNombreCompleto());
         Auditoria.alRegistrar = l -> { };
         usuario = null;
         caja = null;

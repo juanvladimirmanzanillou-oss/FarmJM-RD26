@@ -22,6 +22,7 @@ import java.io.File;
 public class MainApp extends Application {
 
     private static HostServices servicios;
+    private static final boolean MODO_DEMO = "true".equalsIgnoreCase(System.getenv("FARMJM_MODO_DEMO"));
     private final AuthService auth = new AuthService();
     private Stage stage;
     private Scene scene;
@@ -63,7 +64,7 @@ public class MainApp extends Application {
     private void mostrarLogin(String aviso) {
         shell = null;
         Estado.cerrarSesion();
-        scene.setRoot(new LoginView(auth, aviso, this::mostrarVerificacion));
+        scene.setRoot(new LoginView(auth, aviso, this::mostrarVerificacion, this::entrarDemostracion));
     }
 
     private void mostrarVerificacion(Usuario u) {
@@ -81,6 +82,22 @@ public class MainApp extends Application {
                     scene.setRoot(shell);
                 },
                 ex -> mostrarLogin(Async.mensaje(ex)));
+    }
+
+    /** Acceso local opcional de solo lectura; requiere habilitación explícita y una base de demostración. */
+    private void entrarDemostracion() {
+        if (!MODO_DEMO) return;
+        Usuario visitante = new Usuario(0, "Juan", "Manzanillo", "", "demo-visitante", "",
+                new com.unev.farmjm.model.Rol(0, com.unev.farmjm.security.Permisos.VISITANTE, "Modo demostración (solo lectura)"), true);
+        VBox espera = new VBox(12, new ProgressIndicator(), Ui.label("Cargando la demostración...", "muted"));
+        espera.setAlignment(Pos.CENTER);
+        scene.setRoot(espera);
+        Async.run(() -> Estado.cargar(visitante),
+                carga -> {
+                    Estado.aplicar(carga);
+                    shell = new AppShell(() -> mostrarLogin(null));
+                    scene.setRoot(shell);
+                }, ex -> mostrarLogin("No se pudo abrir la demostración: " + Async.mensaje(ex)));
     }
 
     /** Abre un archivo con la aplicación predeterminada del sistema (por ejemplo, el PDF del reporte). */

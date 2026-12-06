@@ -100,7 +100,7 @@ public class ReporteService {
             com.unev.farmjm.util.Log.error("No se pudo escribir el PDF", e);
             throw new ServicioException("No se pudo crear el archivo PDF. Verifique que no esté abierto en otro programa.", e);
         }
-        Auditoria.registrar(actor, "Reportes", "Generó reporte PDF del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
+        if (!Permisos.esVisitante(actor)) Auditoria.registrar(actor, "Reportes", "Generó reporte PDF del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
         return destino;
     }
 
@@ -116,7 +116,7 @@ public class ReporteService {
                     .append(csv(f.usuario())).append(',').append(f.unidades()).append(',').append(String.format(java.util.Locale.US, "%.2f", f.total())).append("\r\n");
             Files.writeString(destino.toPath(), "\uFEFF" + csv, StandardCharsets.UTF_8);
         } catch (SQLException | IOException e) { throw new ServicioException("No se pudo generar el CSV: " + e.getMessage(), e); }
-        Auditoria.registrar(actor, "Reportes", "Exportó CSV de ventas por medicamento del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
+        if (!Permisos.esVisitante(actor)) Auditoria.registrar(actor, "Reportes", "Exportó CSV de ventas por medicamento del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
         return destino;
     }
 

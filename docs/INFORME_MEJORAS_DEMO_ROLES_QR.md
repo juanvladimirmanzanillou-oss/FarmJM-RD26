@@ -21,6 +21,13 @@
 - El primer ingreso sigue `prefers-color-scheme`; las elecciones manuales se guardan en `localStorage`. Si se selecciona automático, el cambio de tema del sistema se aplica en tiempo real.
 - Los colores cubren el panel, navegación, formularios, tablas, gráficos, alertas, caja y menús para mantener contraste en ambos temas.
 
+## Compras, usuarios y cobertura ARS en la web
+- La navegación web incluye el grupo desplegable **Compras** con recepción, proveedores y compras recientes conectados a los servicios de la aplicación.
+- *Usuarios y Roles* muestra usuario, nombre completo, rol, estado, 2FA y estado/fecha de bloqueo. La API asegura los siete perfiles estándar sin duplicarlos ni cambiar usuarios existentes.
+- La orden del Punto de Venta incluye aseguradora, afiliado/carnet, autorización electrónica, cobertura y copago. El servidor valida la aseguradora y vuelve a calcular cobertura, ITBIS, total y pagos.
+- Las columnas ARS faltantes se agregan de forma no destructiva en `factura`; las definiciones para bases nuevas están en `sql/farmjm.sql` y `sql/farmjm_nube.sql`. El usuario SQL de Render necesita permiso `ALTER TABLE` en la primera factura después de desplegar.
+- No se hizo push a GitHub ni se desplegó en Render. El ZIP contiene los cambios preparados para subir a la rama conectada al servicio.
+
 ## Hallazgos y cambios
 
 - Se encontró que `config.example.properties` contenía credenciales reales. Se reemplazaron por valores locales ficticios; las credenciales expuestas deben rotarse en el proveedor de base de datos.

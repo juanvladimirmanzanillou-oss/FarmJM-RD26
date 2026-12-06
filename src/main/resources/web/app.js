@@ -155,12 +155,13 @@ async function salir() { try { await api('/salir', { cuerpo: {} }); } catch (e) 
 // ---------------------------------------------------------------- estructura
 const MODULOS = [
   ['DASHBOARD', 'Dashboard', '🏠', vistaDashboard], ['POS', 'Punto de Venta', '🛒', vistaPos], ['INVENTARIO', 'Inventario & Lotes', '📦', vistaInventario],
-  ['CLIENTES', 'Clientes', '👥', vistaClientes], ['CAJA', 'Caja', '🏛', vistaCaja], ['REPORTES', 'Reportes', '📊', vistaReportes],
+  ['COMPRAS', 'Compras y proveedores', '🧾', vistaCompras], ['CLIENTES', 'Clientes', '👥', vistaClientes], ['CAJA', 'Caja', '🏛', vistaCaja], ['REPORTES', 'Reportes', '📊', vistaReportes],
   ['USUARIOS', 'Usuarios y Roles', '🔑', vistaUsuarios], ['AUDITORIA', 'Auditoría & Logs', '🛡', vistaAuditoria]
 ];
 const GRUPOS_NAV = [
   { nombre: 'Inicio', directo: 'DASHBOARD' },
   { nombre: 'Inventario', modulos: ['INVENTARIO'] },
+  { nombre: 'Compras', modulos: ['COMPRAS'] },
   { nombre: 'Facturación', modulos: ['POS'] },
   { nombre: 'Operaciones', modulos: ['CLIENTES', 'CAJA'] },
   { nombre: 'Reportes', modulos: ['REPORTES'] },
@@ -453,8 +454,9 @@ async function vistaUsuarios(el) {
   let sel = null;
   el.innerHTML = `<h1>Usuarios y Roles</h1><p class="muted">Solo el Administrador gestiona cuentas. Las contraseñas se guardan con hash BCrypt.</p>
     <div class="fila">${puede('USUARIOS', 'CREAR') ? '<button class="btn p" id="n">＋ Nuevo usuario</button>' : ''}${puede('USUARIOS', 'EDITAR') ? '<button class="btn" id="e" disabled>Editar rol / estado</button><button class="btn" id="r" disabled>Restablecer 2FA</button>' : ''}</div><p class="err" id="er"></p>
-    <div id="t">${tabla([['Usuario', u => esc(u.username)], ['Nombre', u => esc(u.nombre + ' ' + u.apellido), 'sec'], ['Rol', u => esc(u.rol)], ['Estado', u => u.activo ? badge('Activo', 'ok') : badge('Desactivado', 'bad')],
-      ['2FA', u => u.totp ? badge('Activo', 'ok') : badge('Pendiente', 'warn'), 'sec'], ['Bloqueo', u => u.bloqueado ? badge('Bloqueado', 'bad') : '-', 'sec']], us)}</div>`;
+    <div id="t">${tabla([['Usuario', u => esc(u.username)], ['Nombre', u => esc(u.nombre + ' ' + u.apellido)], ['Rol', u => esc(u.rol)], ['Estado', u => u.activo ? badge('Activo', 'ok') : badge('Desactivado', 'bad')],
+      ['2FA', u => u.totp ? badge('Activo', 'ok') : badge('Pendiente', 'warn')],
+      ['Bloqueo', u => u.bloqueado ? badge('Bloqueado' + (u.bloqueadoHasta ? ' · ' + u.bloqueadoHasta.replace('T', ' ') : ''), 'bad') : badge('Sin bloqueo', 'ok')]], us)}</div>`;
   seleccion($('#t'), us, f => { sel = f; if ($('#e')) $('#e').disabled = false; if ($('#r')) $('#r').disabled = false; });
   const form = u => {
     const nuevo = !u;
@@ -475,6 +477,32 @@ async function vistaUsuarios(el) {
   if ($('#r')) $('#r').onclick = async () => {
     if (!sel || !confirm('Se borrará la clave 2FA de ' + sel.username + '. Deberá escanear un QR nuevo en su próximo ingreso. ¿Continuar?')) return;
     try { await api('/usuarios/' + sel.id + '/reset2fa', { cuerpo: {} }); ir('USUARIOS'); } catch (e) { $('#er').textContent = e.message; }
+  };
+}
+
+// ---------------------------------------------------------------- Compras
+async function vistaCompras(el) {
+  const [proveedores, meds, ordenes] = await Promise.all([api('/proveedores'), api('/medicamentos'), api('/compras')]);
+  el.innerHTML = `<h1>Compras y proveedores</h1><p class="muted">Registre la recepción de medicamentos; el lote y las existencias se actualizan juntos.</p>
+    <section class="panel purchase-panel"><h2>Recepción de compra</h2><p class="muted">La compra, su lote, el inventario y el stock se guardan en una sola operación.</p>
+      <div class="purchase-grid"><div><label for="cp">PROVEEDOR</label><div class="fila purchase-provider"><select id="cp"><option value="">Proveedor</option>${proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>${puede('COMPRAS','CREAR') ? '<button class="btn" id="np">＋ Proveedor</button>' : ''}</div></div>
+      <div><label for="cm">MEDICAMENTO</label><select id="cm"><option value="">Medicamento</option>${meds.map(m => `<option value="${m.id}">${esc(m.nombre)} · Stock ${m.stock}</option>`).join('')}</select></div>
+      <div><label for="cc">CANTIDAD</label><input id="cc" type="number" min="1" step="1" placeholder="Unidades recibidas"></div>
+      <div><label for="costo">COSTO UNITARIO</label><input id="costo" type="number" min="0.01" step="0.01" placeholder="Costo unitario (RD$)"></div>
+      <div><label for="cl">LOTE</label><input id="cl" placeholder="Código del lote"></div>
+      <div><label for="cv">VENCIMIENTO</label><input id="cv" type="date" min="${new Date().toISOString().slice(0,10)}" value="${new Date(Date.now()+365*86400000).toISOString().slice(0,10)}"></div></div>
+      <p id="cer" class="err" role="alert"></p><button class="btn p" id="guardar-compra" ${puede('COMPRAS','CREAR') ? '' : 'disabled'}>Registrar compra y recibir existencias</button></section>
+    <h2 class="chart-title">Compras recibidas recientemente</h2><div id="compras-tabla">${tabla([['Compra',o=>'OC-'+o.id],['Fecha',o=>esc(o.fecha)],['Proveedor',o=>esc(o.proveedor)],['Estado',o=>esc(o.estado)],['Total',o=>dinero(o.total)]],ordenes,'No hay compras registradas')}</div>`;
+  if ($('#np')) $('#np').onclick = () => modal('Nuevo proveedor', campo('pn','NOMBRE *')+campo('pr','RNC')+campo('pt','TELÉFONO')+campo('pd','DIRECCIÓN'), async () => {
+    if (!val('pn')) throw new Error('El nombre del proveedor es obligatorio.');
+    await api('/proveedores',{cuerpo:{nombre:val('pn'),rnc:val('pr'),telefono:val('pt'),direccion:val('pd')}}); await ir('COMPRAS');
+  });
+  $('#guardar-compra').onclick = async () => {
+    const error=$('#cer'); error.textContent=''; const btn=$('#guardar-compra'); btn.disabled=true;
+    try {
+      await api('/compras',{cuerpo:{proveedorId:+$('#cp').value,medicamentoId:+$('#cm').value,cantidad:+$('#cc').value,costo:+$('#costo').value,lote:val('cl'),vence:$('#cv').value}});
+      await ir('COMPRAS');
+    } catch(e) { error.textContent=e.message; btn.disabled=false; }
   };
 }
 
@@ -534,10 +562,14 @@ async function vistaPos(el) {
   const [meds, cfg] = await Promise.all([api('/medicamentos'), api('/pos')]);
   const carrito = new Map();
   let metodo = 'Efectivo';
+  const aseguradoras = ['Senasa Contributivo (80%)','Senasa Subsidiado (90%)','Primera ARS de Humano (80%)','Mapfre Salud ARS (80%)','ARS Universal (80%)','ARS Monumental (75%)'];
   el.innerHTML = `<h1>Punto de Venta</h1>${cfg.caja.abierta ? '' : '<p class="err">La caja está cerrada. Ábrala en el módulo Caja para poder facturar.</p>'}
     <div class="pos"><div><input id="q" placeholder="Buscar medicamento por nombre, código o principio activo" aria-label="Buscar"><div class="cat" id="cat"></div></div>
     <div class="orden"><h2>Orden de venta</h2><div class="cuerpo"><label for="tc">TIPO DE COMPROBANTE (NCF)</label><select id="tc">${cfg.comprobantes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
-    <div id="lin"></div><label for="ds">DESCUENTO</label><select id="ds"><option value="0">Sin descuento</option>${cfg.descuentos.map(d => `<option value="${d.id}" data-p="${d.porcentaje}">${esc(d.nombre)}</option>`).join('')}</select>
+    <div id="lin"></div><section class="ars-box"><label class="chk"><input type="checkbox" id="ars-on"> 🛡 Cobertura de Seguro Médico (ARS)</label><div id="ars-fields" hidden>
+      <label for="ars-name">ASEGURADORA (ARS)</label><select id="ars-name">${aseguradoras.map(a=>`<option>${esc(a)}</option>`).join('')}</select>
+      <div class="ars-grid"><div><label for="ars-member">AFILIADO / CARNET</label><input id="ars-member" autocomplete="off" placeholder="No. de afiliado / NSS"></div><div><label for="ars-auth">AUTORIZACIÓN</label><input id="ars-auth" autocomplete="off" placeholder="No. de autorización"></div></div></div></section>
+    <label for="ds">DESCUENTO</label><select id="ds"><option value="0">Sin descuento</option>${cfg.descuentos.map(d => `<option value="${d.id}" data-p="${d.porcentaje}">${esc(d.nombre)}</option>`).join('')}</select>
     <div id="tot"></div><div class="fila" id="pg">${['Efectivo', 'Tarjeta', 'Mixto'].map(m => `<button class="btn ${m === metodo ? 'p' : ''}" data-m="${m}">${m}</button>`).join('')}</div>
     <p class="err" id="er"></p><button class="btn p" id="pr" style="width:100%" disabled>PROCESAR FACTURA</button></div></div></div>`;
   const pintarCat = () => {
@@ -562,12 +594,17 @@ async function vistaPos(el) {
       if (n > m.stock) { $('#er').textContent = 'Stock insuficiente de ' + m.nombre + '.'; return; }
       if (n <= 0) carrito.delete(id); else carrito.set(id, n); pintarOrden();
     });
-    const sub = filas.reduce((a, f) => a + f.m.precio * f.n, 0), p = +($('#ds').selectedOptions[0].dataset.p || 0), desc = sub * p / 100, itbis = (sub - desc) * 0.18;
+    const sub = filas.reduce((a, f) => a + f.m.precio * f.n, 0), p = +($('#ds').selectedOptions[0].dataset.p || 0), desc = sub * p / 100, base = Math.max(0,sub-desc);
+    const pctArs = ($('#ars-name').value.match(/(\d+)%/)||[])[1]; const cobertura = $('#ars-on').checked ? Math.round(base * Number(pctArs) / 100 * 100) / 100 : 0;
+    const itbis = (base-cobertura) * 0.18, total = base-cobertura+itbis;
     $('#tot').innerHTML = `<div class="tot"><span>Subtotal</span><span>${dinero(sub)}</span></div><div class="tot"><span>Descuento</span><span>- ${dinero(desc)}</span></div>
-      <div class="tot"><span>ITBIS (18%)</span><span>${dinero(itbis)}</span></div><div class="tot g"><span>TOTAL</span><span>${dinero(sub - desc + itbis)}</span></div>`;
+      ${$('#ars-on').checked ? `<div class="tot"><span>Cobertura ARS (${esc($('#ars-name').value.match(/\d+%/)[0])})</span><span>- ${dinero(cobertura)}</span></div>` : ''}
+      <div class="tot"><span>ITBIS (18%)</span><span>${dinero(itbis)}</span></div><div class="tot g"><span>${$('#ars-on').checked?'COPAGO / TOTAL':'TOTAL'}</span><span>${dinero(total)}</span></div>`;
     $('#pr').disabled = !filas.length || !cfg.caja.abierta;
   };
   $('#q').oninput = pintarCat; $('#ds').onchange = pintarOrden;
+  $('#ars-on').onchange = () => { $('#ars-fields').hidden = !$('#ars-on').checked; pintarOrden(); };
+  $('#ars-name').onchange = pintarOrden;
   $('#pg').querySelectorAll('button').forEach(b => b.onclick = () => { metodo = b.dataset.m; $('#pg').querySelectorAll('button').forEach(x => x.classList.toggle('p', x === b)); });
   $('#pr').onclick = async () => {
     $('#pr').disabled = true; $('#er').textContent = '';
@@ -577,13 +614,17 @@ async function vistaPos(el) {
         const filas = [...carrito].map(([id, cantidad]) => ({ m: meds.find(x => x.id === id), cantidad }));
         const subtotal = filas.reduce((s, f) => s + f.m.precio * f.cantidad, 0);
         const pct = +($('#ds').selectedOptions[0].dataset.p || 0);
-        const total = Math.round((subtotal - subtotal * pct / 100) * 1.18 * 100) / 100;
+        const base = subtotal-subtotal*pct/100, pctArs = Number(($('#ars-name').value.match(/(\d+)%/)||[])[1]||0);
+        const cobertura = $('#ars-on').checked ? Math.round(base*pctArs)/100 : 0;
+        const total = Math.round((base-cobertura)*1.18*100)/100;
         const entrada = prompt(`Total ${dinero(total)}. ¿Cuánto se paga en efectivo? (el resto será tarjeta)` , (total / 2).toFixed(2));
         if (entrada === null) { $('#pr').disabled = false; return; }
         pagoEfectivo = Number(entrada); pagoTarjeta = Math.round((total - pagoEfectivo) * 100) / 100;
         if (!Number.isFinite(pagoEfectivo) || pagoEfectivo <= 0 || pagoTarjeta <= 0) throw new Error('En pago mixto, efectivo y tarjeta deben ser mayores que cero y sumar el total.');
       }
-      const r = await api('/ventas', { cuerpo: { items: [...carrito].map(([id, cantidad]) => ({ id, cantidad })), comprobanteId: +$('#tc').value, descuentoId: +$('#ds').value, metodo, pagoEfectivo, pagoTarjeta } });
+      if ($('#ars-on').checked && (!val('ars-member') || !val('ars-auth'))) throw new Error('Para facturar con ARS debe ingresar el afiliado/carnet y la autorización electrónica.');
+      const r = await api('/ventas', { cuerpo: { items: [...carrito].map(([id, cantidad]) => ({ id, cantidad })), comprobanteId: +$('#tc').value, descuentoId: +$('#ds').value, metodo, pagoEfectivo, pagoTarjeta,
+        ars: $('#ars-on').checked ? $('#ars-name').value.replace(/\s*\(\d+%\)/,'') : '', afiliado: val('ars-member'), autorizacion: val('ars-auth'), arsPorcentaje: $('#ars-on').checked ? Number(($('#ars-name').value.match(/(\d+)%/)||[])[1]||0) : 0 } });
       alert('Factura procesada\nFactura: ' + r.numero + '\nNCF: ' + r.ncf + '\nTotal: ' + dinero(r.total));
       ir('POS');
     } catch (e) { $('#er').textContent = e.message; $('#pr').disabled = false; }

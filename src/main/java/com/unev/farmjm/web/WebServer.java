@@ -52,6 +52,7 @@ public class WebServer {
     private final UsuarioService usuarios = new UsuarioService();
     private final MedicamentoService medicamentos = new MedicamentoService();
     private final ClienteService clientes = new ClienteService();
+    private final CompraService compras = new CompraService();
     private final FacturaService facturas = new FacturaService();
     private final CajaService cajas = new CajaService();
     private final DashboardService dashboard = new DashboardService();
@@ -138,6 +139,23 @@ public class WebServer {
         } else if (ruta.startsWith("/clientes/") && metodo.equals("DELETE")) {
             clientes.eliminar(u, new Cliente(idDe(ruta), "", "", "", ""));
             enviar(ex, 200, mapa("ok", true));
+        } else if (ruta.equals("/proveedores") && metodo.equals("GET")) {
+            List<Object> l = new ArrayList<>();
+            for (Proveedor p : compras.proveedores(u)) l.add(mapa("id", p.getIdProveedor(), "nombre", p.getNombre(),
+                    "rnc", nz(p.getRnc()), "telefono", nz(p.getTelefono()), "direccion", nz(p.getDireccion())));
+            enviar(ex, 200, l);
+        } else if (ruta.equals("/proveedores") && metodo.equals("POST")) {
+            Map<String, Object> b = cuerpo(ex);
+            Proveedor p = compras.crearProveedor(u, new Proveedor(0, Json.str(b, "nombre"), Json.str(b, "rnc"),
+                    Json.str(b, "telefono"), Json.str(b, "direccion")));
+            enviar(ex, 200, mapa("id", p.getIdProveedor(), "nombre", p.getNombre()));
+        } else if (ruta.equals("/compras") && metodo.equals("GET")) {
+            List<Object> l = new ArrayList<>();
+            for (OrdenCompra o : compras.recientes(u)) l.add(mapa("id", o.getIdOrden(), "fecha", o.getFecha().toString(),
+                    "proveedor", o.getProveedor().getNombre(), "estado", o.getEstado(), "total", o.getTotal()));
+            enviar(ex, 200, l);
+        } else if (ruta.equals("/compras") && metodo.equals("POST")) {
+            registrarCompra(ex, u);
         } else if (ruta.equals("/roles")) {
             List<Object> l = new ArrayList<>();
             for (Rol r : usuarios.roles(u)) l.add(mapa("id", r.getIdRol(), "nombre", r.getNombre()));
@@ -147,7 +165,8 @@ public class WebServer {
             for (Usuario x : usuarios.listar(u)) {
                 l.add(mapa("id", x.getIdUsuario(), "username", x.getUsername(), "nombre", x.getNombre(), "apellido", x.getApellido(),
                         "email", nz(x.getEmail()), "licencia", nz(x.getLicencia()), "rolId", x.getRol().getIdRol(), "rol", x.getRol().getNombre(),
-                        "activo", x.isActivo(), "totp", x.isTotpActivo(), "bloqueado", x.estaBloqueado()));
+                        "activo", x.isActivo(), "totp", x.isTotpActivo(), "bloqueado", x.estaBloqueado(),
+                        "bloqueadoHasta", x.getBloqueadoHasta() == null ? "" : x.getBloqueadoHasta().toString()));
             }
             enviar(ex, 200, l);
         } else if (ruta.equals("/usuarios") && metodo.equals("POST")) {
@@ -320,6 +339,22 @@ public class WebServer {
         enviar(ex, 200, mapa("ok", true));
     }
 
+    private void registrarCompra(HttpExchange ex, Usuario actor) throws IOException {
+        Map<String, Object> b = cuerpo(ex);
+        Proveedor proveedor = compras.proveedores(actor).stream()
+                .filter(p -> p.getIdProveedor() == Json.entero(b, "proveedorId")).findFirst()
+                .orElseThrow(() -> new ServicioException("Seleccione un proveedor válido."));
+        Medicamento medicamento = medicamentos.listar(actor).stream()
+                .filter(m -> m.getIdProducto() == Json.entero(b, "medicamentoId")).findFirst()
+                .orElseThrow(() -> new ServicioException("Seleccione un medicamento válido."));
+        LocalDate vence;
+        try { vence = LocalDate.parse(Json.str(b, "vence")); }
+        catch (RuntimeException e) { throw new ServicioException("Indique una fecha de vencimiento válida."); }
+        compras.recibir(actor, proveedor, medicamento, Json.entero(b, "cantidad"), Json.num(b, "costo"),
+                Json.str(b, "lote"), vence);
+        enviar(ex, 200, mapa("ok", true));
+    }
+
     private Object dashboardJson(DashboardData d) {
         List<Object> k = new ArrayList<>();
         for (DashboardData.Kpi x : d.kpis()) k.add(mapa("etiqueta", x.etiqueta(), "valor", x.valor(), "nivel", x.nivel()));
@@ -394,6 +429,26 @@ public class WebServer {
         ComprobanteFiscal tipo = facturas.comprobantes().stream().filter(c -> c.getIdComprobante() == Json.entero(b, "comprobanteId")).findFirst()
                 .orElseThrow(() -> new ServicioException("Seleccione el tipo de comprobante."));
         f.setDescuento(facturas.descuentos().stream().filter(d -> d.getIdDescuento() == Json.entero(b, "descuentoId")).findFirst().orElse(null));
+        String ars = Json.str(b, "ars").trim();
+        if (!ars.isEmpty()) {
+            int pct = switch (ars) {
+                case "Senasa Contributivo", "Primera ARS de Humano", "Mapfre Salud ARS", "ARS Universal" -> 80;
+                case "Senasa Subsidiado" -> 90;
+                case "ARS Monumental" -> 75;
+                default -> throw new ServicioException("Seleccione una aseguradora ARS válida.");
+            };
+            String afiliado = Json.str(b, "afiliado").trim();
+            String autorizacion = Json.str(b, "autorizacion").trim();
+            if (afiliado.isEmpty() || autorizacion.isEmpty())
+                throw new ServicioException("Para facturar con ARS debe ingresar el afiliado/carnet y la autorización electrónica.");
+            double subtotal = f.getDetalles().stream().mapToDouble(DetalleFactura::getSubtotal).sum();
+            double descPct = f.getDescuento() == null ? 0 : Math.max(0, Math.min(100, f.getDescuento().getPorcentaje()));
+            double base = Math.max(0, subtotal - subtotal * descPct / 100.0);
+            f.setArs(ars);
+            f.setNoAfiliado(afiliado);
+            f.setNoAutorizacion(autorizacion);
+            f.setCoberturaSeguro(Math.round(base * pct) / 100.0);
+        }
         f.calcularTotales();
         String metodo = Json.str(b, "metodo");
         if (!List.of("Efectivo", "Tarjeta", "Mixto").contains(metodo)) throw new ServicioException("Seleccione el método de pago.");
@@ -403,7 +458,8 @@ public class WebServer {
             pagos.put("Tarjeta", Json.num(b, "pagoTarjeta"));
         } else pagos.put(metodo, f.getTotal());
         Factura r = facturas.procesar(u, f, tipo, pagos, cajas.cargar(u));
-        enviar(ex, 200, mapa("numero", r.getNumero(), "ncf", r.getComprobante().getSecuencia(), "total", r.getTotal()));
+        enviar(ex, 200, mapa("numero", r.getNumero(), "ncf", r.getComprobante().getSecuencia(), "total", r.getTotal(),
+                "coberturaArs", r.getCoberturaSeguro(), "copago", r.getCopago()));
     }
 
     // ============================================================ archivos estáticos

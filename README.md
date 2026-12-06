@@ -240,17 +240,18 @@ En la aplicación de escritorio los atajos para tomar las capturas de evidencia 
 
 ## 12. Versión web y despliegue
 
-La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos. El tema permite elegir **Automático del sistema**, **Claro** u **Oscuro**; la preferencia se guarda en el navegador. El botón **Explorar demostración** abre una vista de solo lectura, basada únicamente en datos de muestra del navegador. No crea sesión y no lee registros de MySQL. El QR de acceso abre `FARMJM_PUBLIC_URL`.
+La versión web ofrece Dashboard, Punto de Venta, Inventario, Compras y proveedores, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos. El Punto de Venta incluye cobertura ARS, afiliado, autorización y cálculo del copago. La tabla de usuarios muestra usuario, nombre, rol, estado, 2FA y bloqueo. El tema permite elegir **Automático del sistema**, **Claro** u **Oscuro**; la preferencia se guarda en el navegador. El botón **Explorar demostración** abre una vista de solo lectura, basada únicamente en datos de muestra del navegador. No crea sesión y no lee registros de MySQL. El QR de acceso abre `FARMJM_PUBLIC_URL`.
 
 **Despliegue en Render (plan gratuito) con la base en la nube**
 1. Suba el repositorio a GitHub (el `Dockerfile` y `render.yaml` están en la raíz).
 2. En render.com cree un **Web Service**, elija el repositorio, *Language: Docker* e *Instance Type: Free*.
 3. En *Advanced* ponga **Health Check Path** `/health`.
-4. En MySQL Workbench, conéctese a la base indicada por `FARMJM_DB_URL`, seleccione ese esquema y ejecute `sql/migracion_roles_completa.sql` si faltan perfiles. El script no borra usuarios ni roles existentes.
+4. En MySQL Workbench, conéctese a la base indicada por `FARMJM_DB_URL`, seleccione ese esquema y ejecute `sql/migracion_roles_completa.sql` si faltan perfiles. El script no borra usuarios ni roles existentes. La web también asegura estos perfiles sin duplicados cuando se abre *Usuarios y Roles*.
 5. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`), `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta y `FARMJM_PUBLIC_URL` con la URL HTTPS pública del servicio. `render.yaml` declara estos valores sin incluir secretos.
    Si los logs muestran que la clave 2FA debe contener exactamente 32 bytes, el valor de `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` está vacío, truncado o no es Base64 URL-safe válido. Pegue solo la cadena generada, sin nombre de propiedad ni comillas. Use la misma clave que cifra los secretos TOTP guardados en esa base; cambiarla puede impedir descifrarlos.
 6. Guarde los cambios, cree un commit y súbalo a la rama conectada al servicio. Si Render tiene Auto-Deploy activo, iniciará el despliegue al recibir ese commit; de lo contrario, pulse **Deploy latest commit**.
-7. Al terminar, abra la URL de Render y verifique el Dashboard y los perfiles desde *Usuarios y Roles*.
+7. Al terminar, abra la URL de Render y verifique Dashboard, menús, tema, Compras y Punto de Venta. La tabla de *Usuarios y Roles* muestra usuario, nombre, rol, estado, 2FA y bloqueo.
+   La primera factura agrega las columnas ARS que falten en `factura` mediante una actualización aditiva; el usuario SQL necesita permiso `ALTER TABLE`. No se eliminan ni se modifican facturas existentes.
    Si el PDF falla, la aplicación identifica ahora la etapa de consulta en el mensaje y en los logs de Render (ventas, productos, inventario o bitácora). Revise el registro del mismo minuto del intento.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.

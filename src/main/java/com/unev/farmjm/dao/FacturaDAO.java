@@ -9,6 +9,7 @@ import java.util.Map;
 
 /** Guarda una venta completa (factura, detalle, pago y descuento de stock) en una sola transacción. */
 public class FacturaDAO {
+    private static volatile boolean columnasArsVerificadas;
 
     public void guardar(Factura f, String metodoPago) throws SQLException {
         guardar(f, Map.of(metodoPago, f.getTotal()));
@@ -16,13 +17,15 @@ public class FacturaDAO {
 
     public void guardar(Factura f, Map<String, Double> pagos) throws SQLException {
         try (Connection con = ConexionBD.getConexion()) {
+            asegurarColumnasArs(con);
             con.setAutoCommit(false);
             try {
                 String tipo = f.getComprobante().getTipo();
                 String ncf = siguienteNcf(con, tipo);
 
                 String sql = "INSERT INTO factura (numero, ncf, fecha, subtotal, descuento_aplicado, itbis, total, " +
-                             "id_cliente, id_usuario, id_caja, id_comprobante, id_descuento) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
+                             "id_cliente, id_usuario, id_caja, id_comprobante, id_descuento, ars, no_afiliado, no_autorizacion, cobertura_seguro, copago) " +
+                             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
                 try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
                     ps.setString(1, "TMP" + (System.nanoTime() % 1_000_000_000L));
                     ps.setString(2, ncf);
@@ -36,6 +39,11 @@ public class FacturaDAO {
                     ps.setInt(10, f.getCaja().getIdCaja());
                     ps.setInt(11, f.getComprobante().getIdComprobante());
                     if (f.getDescuento() == null) ps.setNull(12, Types.INTEGER); else ps.setInt(12, f.getDescuento().getIdDescuento());
+                    ps.setString(13, f.getArs());
+                    ps.setString(14, f.getNoAfiliado());
+                    ps.setString(15, f.getNoAutorizacion());
+                    ps.setDouble(16, redondear(f.getCoberturaSeguro()));
+                    ps.setDouble(17, redondear(f.getCopago()));
                     ps.executeUpdate();
                     try (ResultSet k = ps.getGeneratedKeys()) {
                         k.next();
@@ -88,6 +96,29 @@ public class FacturaDAO {
                 throw e;
             }
         }
+    }
+
+    /** Safe additive upgrade for Render databases created before ARS billing was available. */
+    private static synchronized void asegurarColumnasArs(Connection con) throws SQLException {
+        if (columnasArsVerificadas) return;
+        String[][] columnas = {
+                {"ars", "VARCHAR(80) NULL"}, {"no_afiliado", "VARCHAR(80) NULL"},
+                {"no_autorizacion", "VARCHAR(80) NULL"}, {"cobertura_seguro", "DECIMAL(10,2) NOT NULL DEFAULT 0"},
+                {"copago", "DECIMAL(10,2) NOT NULL DEFAULT 0"}
+        };
+        DatabaseMetaData md = con.getMetaData();
+        for (String[] columna : columnas) {
+            boolean existe = false;
+            try (ResultSet rs = md.getColumns(con.getCatalog(), null, "factura", columna[0])) {
+                existe = rs.next();
+            }
+            if (!existe) {
+                try (Statement st = con.createStatement()) {
+                    st.executeUpdate("ALTER TABLE factura ADD COLUMN " + columna[0] + " " + columna[1]);
+                }
+            }
+        }
+        columnasArsVerificadas = true;
     }
 
     /** Reserva y descuenta primero los lotes vigentes con vencimiento más próximo (FEFO). */

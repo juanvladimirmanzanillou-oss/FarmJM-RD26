@@ -30,6 +30,7 @@ public class UsuarioService {
     public List<Rol> roles(Usuario actor) {
         Permisos.exigir(actor, Modulo.USUARIOS, Accion.VER);
         try {
+            roles.asegurarRolesBase();
             return roles.listar();
         } catch (SQLException e) {
             throw Errores.bd("listar roles", e);

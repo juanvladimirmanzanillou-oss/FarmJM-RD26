@@ -55,6 +55,9 @@ public class ReporteService {
         String rol = u.getRol().getNombre();
         if (Permisos.ADMINISTRADOR.equals(rol)) return "Ventas de todos los usuarios, inventario crítico y bitácora de accesos";
         if (Permisos.SUPERVISOR.equals(rol)) return "Ventas de todos los usuarios e inventario crítico";
+        if (!Permisos.puede(u, Modulo.POS, Accion.VER) && Permisos.puede(u, Modulo.INVENTARIO, Accion.REPORTAR)) {
+            return "Inventario crítico (stock bajo y lotes por vencer)";
+        }
         return "Sus propias ventas";
     }
 
@@ -66,24 +69,26 @@ public class ReporteService {
         String rol = actor.getRol().getNombre();
         boolean admin = Permisos.ADMINISTRADOR.equals(rol);
         boolean supervisor = Permisos.SUPERVISOR.equals(rol);
+        boolean incluirVentas = admin || supervisor || Permisos.puede(actor, Modulo.POS, Accion.VER);
+        boolean incluirInventario = admin || supervisor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
         Integer filtro = (admin || supervisor) ? null : actor.getIdUsuario();
 
         try {
-            List<VentaFila> ventas = dao.ventas(desde, hasta, filtro);
-            List<ProductoVentaFila> productos = dao.productosVendidos(desde, hasta, filtro);
-            List<InventarioFila> critico = (admin || supervisor) ? dao.inventarioCritico() : List.of();
+            List<VentaFila> ventas = incluirVentas ? dao.ventas(desde, hasta, filtro) : List.of();
+            List<ProductoVentaFila> productos = incluirVentas ? dao.productosVendidos(desde, hasta, filtro) : List.of();
+            List<InventarioFila> critico = incluirInventario ? dao.inventarioCritico() : List.of();
             List<BitacoraDAO.Acceso> accesos = admin ? bitacora.entre(desde, hasta) : List.of();
 
             Document doc = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
             PdfWriter.getInstance(doc, new FileOutputStream(destino));
             doc.open();
             encabezado(doc, actor, desde, hasta);
-            seccionVentas(doc, ventas, filtro != null);
-            seccionProductos(doc, productos);
-            if (admin || supervisor) {
-                seccionPorUsuario(doc, ventas);
-                seccionInventario(doc, critico);
+            if (incluirVentas) {
+                seccionVentas(doc, ventas, filtro != null);
+                seccionProductos(doc, productos);
             }
+            if (admin || supervisor) seccionPorUsuario(doc, ventas);
+            if (incluirInventario) seccionInventario(doc, critico);
             if (admin) seccionAccesos(doc, accesos);
             doc.close();
         } catch (SQLException e) {
@@ -99,16 +104,29 @@ public class ReporteService {
     public File generarCsv(Usuario actor, LocalDate desde, LocalDate hasta, File destino) {
         Permisos.exigir(actor, Modulo.REPORTES, Accion.REPORTAR);
         if (desde == null || hasta == null || desde.isAfter(hasta)) throw new ServicioException("Seleccione un rango de fechas válido.");
-        Integer filtro = (Permisos.ADMINISTRADOR.equals(actor.getRol().getNombre()) || Permisos.SUPERVISOR.equals(actor.getRol().getNombre()))
-                ? null : actor.getIdUsuario();
+        String rol = actor.getRol().getNombre();
+        boolean admin = Permisos.ADMINISTRADOR.equals(rol);
+        boolean supervisor = Permisos.SUPERVISOR.equals(rol);
+        boolean incluirVentas = admin || supervisor || Permisos.puede(actor, Modulo.POS, Accion.VER);
+        boolean incluirInventario = admin || supervisor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
+        Integer filtro = (admin || supervisor) ? null : actor.getIdUsuario();
         try {
-            List<ProductoVentaFila> filas = dao.productosVendidos(desde, hasta, filtro);
-            StringBuilder csv = new StringBuilder("Código,Medicamento,Cajero,Unidades,Total\r\n");
-            for (ProductoVentaFila f : filas) csv.append(csv(f.codigo())).append(',').append(csv(f.medicamento())).append(',')
-                    .append(csv(f.usuario())).append(',').append(f.unidades()).append(',').append(String.format(java.util.Locale.US, "%.2f", f.total())).append("\r\n");
+            StringBuilder csv = new StringBuilder();
+            if (!incluirVentas && incluirInventario) {
+                csv.append("Código,Medicamento,Stock,Lote,Vencimiento\r\n");
+                for (InventarioFila f : dao.inventarioCritico()) {
+                    csv.append(csv(f.codigo())).append(',').append(csv(f.nombre())).append(',').append(f.stock()).append(',')
+                            .append(csv(f.lote())).append(',').append(csv(Fmt.fecha(f.vence()))).append("\r\n");
+                }
+            } else {
+                List<ProductoVentaFila> filas = dao.productosVendidos(desde, hasta, filtro);
+                csv.append("Código,Medicamento,Cajero,Unidades,Total\r\n");
+                for (ProductoVentaFila f : filas) csv.append(csv(f.codigo())).append(',').append(csv(f.medicamento())).append(',')
+                        .append(csv(f.usuario())).append(',').append(f.unidades()).append(',').append(String.format(java.util.Locale.US, "%.2f", f.total())).append("\r\n");
+            }
             Files.writeString(destino.toPath(), "\uFEFF" + csv, StandardCharsets.UTF_8);
         } catch (SQLException | IOException e) { throw new ServicioException("No se pudo generar el CSV: " + e.getMessage(), e); }
-        Auditoria.registrar(actor, "Reportes", "Exportó CSV de ventas por medicamento del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
+        Auditoria.registrar(actor, "Reportes", "Exportó CSV del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
         return destino;
     }
 

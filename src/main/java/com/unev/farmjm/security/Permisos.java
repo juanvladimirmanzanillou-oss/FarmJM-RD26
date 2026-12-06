@@ -96,7 +96,7 @@ public final class Permisos {
     }
 
     public static boolean esAdministrador(Usuario u) {
-        return u != null && u.getRol() != null && ADMINISTRADOR.equals(u.getRol().getNombre());
+        return u != null && u.isActivo() && u.getRol() != null && ADMINISTRADOR.equals(u.getRol().getNombre());
     }
 
     /** Matriz completa (para documentarla en el informe). */

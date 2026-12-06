@@ -109,6 +109,7 @@ public class WebServer {
         } else if (ruta.equals("/dashboard")) {
             enviar(ex, 200, dashboardJson(dashboard.cargar(u)));
         } else if (ruta.equals("/categorias")) {
+            Permisos.exigir(u, Modulo.INVENTARIO, Accion.VER);
             List<Object> l = new ArrayList<>();
             for (Categoria c : medicamentos.categorias()) l.add(mapa("id", c.getIdCategoria(), "nombre", c.getNombre()));
             enviar(ex, 200, l);
@@ -153,7 +154,6 @@ public class WebServer {
         } else if (ruta.matches("/usuarios/\\d+/reset2fa") && metodo.equals("POST")) {
             Usuario x = new Usuario();
             x.setIdUsuario(Integer.parseInt(ruta.split("/")[2]));
-            x.setUsername("#" + x.getIdUsuario());
             usuarios.restablecer2fa(u, x);
             enviar(ex, 200, mapa("ok", true));
         } else if (ruta.equals("/auditoria")) {
@@ -161,6 +161,7 @@ public class WebServer {
         } else if (ruta.equals("/reporte")) {
             reporte(ex, u);
         } else if (ruta.equals("/pos") && metodo.equals("GET")) {
+            Permisos.exigir(u, Modulo.POS, Accion.VER);
             enviar(ex, 200, posConfig(u));
         } else if (ruta.equals("/ventas") && metodo.equals("POST")) {
             vender(ex, u);
@@ -227,7 +228,12 @@ public class WebServer {
             if (t != null) sesiones.remove(t);
             throw new NoAutorizado();
         }
-        return s.usuario();
+        Usuario actual = auth.sesionActual(s.usuario().getIdUsuario());
+        if (actual == null) {
+            sesiones.remove(t);
+            throw new NoAutorizado();
+        }
+        return actual;
     }
 
     private String token(HttpExchange ex) {
@@ -295,10 +301,12 @@ public class WebServer {
 
     private void guardarUsuario(HttpExchange ex, Usuario actor) throws IOException {
         Map<String, Object> b = cuerpo(ex);
+        int id = Json.entero(b, "id");
+        Permisos.exigir(actor, Modulo.USUARIOS, id == 0 ? Accion.CREAR : Accion.EDITAR);
         Rol rol = null;
         for (Rol r : usuarios.roles(actor)) if (r.getIdRol() == Json.entero(b, "rolId")) rol = r;
         Usuario x = new Usuario();
-        x.setIdUsuario(Json.entero(b, "id"));
+        x.setIdUsuario(id);
         x.setNombre(Json.str(b, "nombre"));
         x.setApellido(Json.str(b, "apellido"));
         x.setUsername(Json.str(b, "username"));
@@ -368,6 +376,7 @@ public class WebServer {
 
     @SuppressWarnings("unchecked")
     private void vender(HttpExchange ex, Usuario u) throws IOException {
+        Permisos.exigir(u, Modulo.POS, Accion.CREAR);
         Map<String, Object> b = cuerpo(ex);
         Map<Integer, Medicamento> catalogo = new HashMap<>();
         for (Medicamento m : medicamentos.listar(u)) catalogo.put(m.getIdProducto(), m);

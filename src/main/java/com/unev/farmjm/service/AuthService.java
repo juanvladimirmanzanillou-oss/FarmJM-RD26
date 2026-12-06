@@ -98,6 +98,17 @@ public class AuthService {
         }
     }
 
+    /** Revalida una sesión web activa contra la base de datos (estado, rol vigente y 2FA). */
+    public Usuario sesionActual(int idUsuario) {
+        try {
+            Usuario u = usuarios.buscarPorId(idUsuario);
+            if (u == null || !u.isActivo() || !u.isTotpActivo() || u.estaBloqueado()) return null;
+            return u;
+        } catch (SQLException e) {
+            throw Errores.bd("validar sesión", e);
+        }
+    }
+
     // ------------------------------------------------------------------ internos
     private void validarCuenta(Usuario u) throws SQLException {
         if (u.getBloqueadoHasta() != null && !u.estaBloqueado()) {   // el bloqueo ya venció

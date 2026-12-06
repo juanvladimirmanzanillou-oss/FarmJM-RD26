@@ -57,6 +57,14 @@ public class DashboardDAO {
         return (int) numero("SELECT COUNT(*) FROM cliente WHERE activo = 1", null);
     }
 
+    public int unidadesEnStock() throws SQLException {
+        return (int) numero("SELECT COALESCE(SUM(p.stock),0) FROM producto p JOIN medicamento m ON m.id_producto=p.id_producto WHERE p.activo=1", null);
+    }
+
+    public int comprasMes() throws SQLException {
+        return (int) numero("SELECT COUNT(*) FROM orden_compra WHERE YEAR(fecha)=YEAR(CURDATE()) AND MONTH(fecha)=MONTH(CURDATE())", null);
+    }
+
     public int accesosFallidos24h() throws SQLException {
         return (int) numero("SELECT COUNT(*) FROM bitacora_acceso WHERE resultado='FALLIDO' " +
                 "AND fecha >= DATE_SUB(NOW(), INTERVAL 1 DAY)", null);

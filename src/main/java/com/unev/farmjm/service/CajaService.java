@@ -20,6 +20,7 @@ public class CajaService {
 
     /** Última caja del usuario; si nunca abrió una, devuelve una caja cerrada sin guardar (id 0). */
     public Caja cargar(Usuario u) {
+        Permisos.exigir(u, Modulo.CAJA, Accion.VER);
         try {
             Caja c = dao.ultimaDe(u);
             return c != null ? c : new Caja(0, u, MONTO_BASE, LocalDateTime.now(), null, false);

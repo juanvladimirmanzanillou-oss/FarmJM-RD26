@@ -160,4 +160,32 @@ class ReglasDeNegocioTest {
         assertEquals("No puede quitarse a sí mismo el rol de Administrador.", assertThrows(ServicioException.class,
                 () -> new UsuarioService().actualizar(admin, sinRol, "")).getMessage());
     }
+
+    @Test
+    @DisplayName("UT-35 Usuarios: al actualizar con contraseña débil se rechaza antes de guardar cambios")
+    void actualizarClaveDebilSeRechazaAntesDeBd() {
+        Usuario admin = con(Permisos.ADMINISTRADOR);
+        Usuario otro = nuevoUsuario("otro.user", "", new Rol(3, "Farmacéutico", ""));
+        otro.setIdUsuario(99);
+        ServicioException e = assertThrows(ServicioException.class,
+                () -> new UsuarioService().actualizar(admin, otro, "123"));
+        assertEquals("La contraseña debe tener al menos 8 caracteres.", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("UT-36 Usuarios y Caja: solo Administrador restablece 2FA; Encargado de Inventario no accede a Caja")
+    void permisosUsuariosYCajaYReportes() {
+        Usuario sup = con(Permisos.SUPERVISOR);
+        Usuario objetivo = nuevoUsuario("cajero1", "", new Rol(4, Permisos.CAJERO, ""));
+        objetivo.setIdUsuario(4);
+        assertThrows(ServicioException.class, () -> new UsuarioService().restablecer2fa(sup, objetivo));
+
+        Usuario inv = con(Permisos.ENCARGADO_INVENTARIO);
+        assertThrows(ServicioException.class, () -> new CajaService().cargar(inv));
+
+        ReporteService reportes = new ReporteService();
+        assertTrue(reportes.descripcionContenido(con(Permisos.ADMINISTRADOR)).contains("bitácora"));
+        assertTrue(reportes.descripcionContenido(inv).contains("Inventario crítico"));
+        assertEquals("Sus propias ventas", reportes.descripcionContenido(con(Permisos.CAJERO)));
+    }
 }

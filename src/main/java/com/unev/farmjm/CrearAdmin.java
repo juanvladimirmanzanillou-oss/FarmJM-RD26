@@ -7,6 +7,7 @@ import com.unev.farmjm.model.Rol;
 import com.unev.farmjm.model.Usuario;
 import com.unev.farmjm.security.PasswordUtil;
 import com.unev.farmjm.security.Permisos;
+import com.unev.farmjm.security.TotpSecretProtector;
 import com.unev.farmjm.service.ServicioException;
 
 import java.io.Console;
@@ -22,6 +23,8 @@ import java.util.Scanner;
  * {@code FARMJM_ADMIN_NOMBRE}, {@code FARMJM_ADMIN_APELLIDO}, {@code FARMJM_ADMIN_EMAIL}.
  */
 public final class CrearAdmin {
+
+    private static Scanner stdin;
 
     private CrearAdmin() { }
 
@@ -63,6 +66,9 @@ public final class CrearAdmin {
         if (nombre.isBlank() || apellido.isBlank()) {
             throw new ServicioException("Nombre y apellido son obligatorios.");
         }
+        if (!email.isBlank() && !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new ServicioException("El correo electrónico no es válido.");
+        }
         String errClave = PasswordUtil.validarPolitica(clave);
         if (errClave != null) throw new ServicioException(errClave);
         if (usuarioDao.buscarPorUsername(username) != null) {
@@ -80,15 +86,27 @@ public final class CrearAdmin {
         usuarioDao.insertar(admin, PasswordUtil.hash(clave));
         System.out.println("Administrador creado correctamente: " + admin.getUsername()
                 + " (id " + admin.getIdUsuario() + "). Active su 2FA en el primer inicio de sesión.");
+        if (!TotpSecretProtector.configurada()) {
+            System.out.println("Aviso: configure security.totp.encryption.key en config.properties "
+                    + "(o FARMJM_SECURITY_TOTP_ENCRYPTION_KEY) antes de iniciar sesión y activar el 2FA.");
+        }
+    }
+
+    private static Scanner scanner() {
+        if (stdin == null) stdin = new Scanner(System.in);
+        return stdin;
     }
 
     private static String leer(String env, String prompt) {
         String v = System.getenv(env);
         if (v != null && !v.isBlank()) return v.trim();
         Console c = System.console();
-        if (c != null) return c.readLine(prompt).trim();
+        if (c != null) {
+            String line = c.readLine(prompt);
+            return line == null ? "" : line.trim();
+        }
         System.out.print(prompt);
-        return new Scanner(System.in).nextLine().trim();
+        return scanner().hasNextLine() ? scanner().nextLine().trim() : "";
     }
 
     private static String leerOpcional(String env, String prompt) {
@@ -99,7 +117,8 @@ public final class CrearAdmin {
             String line = c.readLine(prompt);
             return line == null ? "" : line.trim();
         }
-        return "";
+        System.out.print(prompt);
+        return scanner().hasNextLine() ? scanner().nextLine().trim() : "";
     }
 
     private static String leerClave() {
@@ -113,6 +132,7 @@ public final class CrearAdmin {
             java.util.Arrays.fill(pass, '\0');
             return s;
         }
-        throw new ServicioException("Defina FARMJM_ADMIN_PASSWORD o ejecute en una consola interactiva.");
+        System.out.print("Contraseña (mínimo 8 caracteres, letras y números): ");
+        return scanner().hasNextLine() ? scanner().nextLine() : "";
     }
 }

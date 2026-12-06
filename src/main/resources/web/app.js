@@ -212,10 +212,10 @@ async function vistaUsuarios(el) {
   const [us, roles] = await Promise.all([api('/usuarios'), api('/roles')]);
   let sel = null;
   el.innerHTML = `<h1>Usuarios y Roles</h1><p class="muted">Solo el Administrador gestiona cuentas. Las contraseñas se guardan con hash BCrypt.</p>
-    <div class="fila"><button class="btn p" id="n">＋ Nuevo usuario</button><button class="btn" id="e" disabled>Editar rol / estado</button><button class="btn" id="r" disabled>Restablecer 2FA</button></div><p class="err" id="er"></p>
+    <div class="fila">${puede('USUARIOS', 'CREAR') ? '<button class="btn p" id="n">＋ Nuevo usuario</button>' : ''}${puede('USUARIOS', 'EDITAR') ? '<button class="btn" id="e" disabled>Editar rol / estado</button><button class="btn" id="r" disabled>Restablecer 2FA</button>' : ''}</div><p class="err" id="er"></p>
     <div id="t">${tabla([['Usuario', u => esc(u.username)], ['Nombre', u => esc(u.nombre + ' ' + u.apellido), 'sec'], ['Rol', u => esc(u.rol)], ['Estado', u => u.activo ? badge('Activo', 'ok') : badge('Desactivado', 'bad')],
       ['2FA', u => u.totp ? badge('Activo', 'ok') : badge('Pendiente', 'warn'), 'sec'], ['Bloqueo', u => u.bloqueado ? badge('Bloqueado', 'bad') : '-', 'sec']], us)}</div>`;
-  seleccion($('#t'), us, f => { sel = f; $('#e').disabled = false; $('#r').disabled = false; });
+  seleccion($('#t'), us, f => { sel = f; if ($('#e')) $('#e').disabled = false; if ($('#r')) $('#r').disabled = false; });
   const form = u => {
     const nuevo = !u;
     u = u || { id: 0, nombre: '', apellido: '', username: '', email: '', licencia: '', rolId: 0, activo: true };
@@ -230,9 +230,9 @@ async function vistaUsuarios(el) {
         ir('USUARIOS');
       });
   };
-  $('#n').onclick = () => form();
-  $('#e').onclick = () => sel && form(sel);
-  $('#r').onclick = async () => {
+  if ($('#n')) $('#n').onclick = () => form();
+  if ($('#e')) $('#e').onclick = () => sel && form(sel);
+  if ($('#r')) $('#r').onclick = async () => {
     if (!sel || !confirm('Se borrará la clave 2FA de ' + sel.username + '. Deberá escanear un QR nuevo en su próximo ingreso. ¿Continuar?')) return;
     try { await api('/usuarios/' + sel.id + '/reset2fa', { cuerpo: {} }); ir('USUARIOS'); } catch (e) { $('#er').textContent = e.message; }
   };
@@ -241,7 +241,11 @@ async function vistaUsuarios(el) {
 // ---------------------------------------------------------------- Reportes
 async function vistaReportes(el) {
   const hoy = new Date().toISOString().slice(0, 10), mes = hoy.slice(0, 8) + '01';
-  const contenido = { Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos', Supervisor: 'Ventas de todos los usuarios e inventario crítico' }[yo.rol] || 'Sus propias ventas';
+  const contenido = {
+    Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos',
+    Supervisor: 'Ventas de todos los usuarios e inventario crítico',
+    'Encargado de Inventario': 'Inventario crítico (stock bajo y lotes por vencer)'
+  }[yo.rol] || 'Sus propias ventas';
   el.innerHTML = `<h1>Reportes</h1><p class="muted">Genere un PDF con encabezado (sistema, fecha y usuario) y filtro por fechas.</p>
     <div class="panel" style="max-width:520px;margin-top:.8rem"><label>CONTENIDO SEGÚN SU ROL</label><p>${esc(contenido)}.</p>
     <div class="fila"><div><label for="d1">DESDE</label><input id="d1" type="date" value="${mes}"></div><div><label for="d2">HASTA</label><input id="d2" type="date" value="${hoy}"></div></div>

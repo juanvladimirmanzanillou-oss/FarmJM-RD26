@@ -191,7 +191,8 @@ public class AppShell extends BorderPane {
         marca.setAlignment(Pos.CENTER_LEFT);
         marca.setPadding(new Insets(4, 6, 8, 6));
 
-        // Tarjeta de caja
+        // Tarjeta de caja (solo visible si el rol tiene acceso al módulo Caja)
+        boolean puedeCaja = Permisos.puede(Estado.usuario, Modulo.CAJA, Accion.VER);
         Circle punto = new Circle(4.5);
         Label cajaTitulo = Ui.label("", "caja-title");
         Label cajaSub = Ui.label("", "caja-sub");
@@ -200,17 +201,22 @@ public class AppShell extends BorderPane {
         cajaCard.setAlignment(Pos.CENTER_LEFT);
         cajaCard.getStyleClass().add("caja-card");
         cajaCard.setPadding(new Insets(11, 10, 11, 12));
-        soloEscritorio.add(cajaCard);
-        Runnable actualizarCaja = () -> {
-            boolean ab = Estado.cajaAbierta.get();
-            punto.getStyleClass().removeAll("dot-ok", "dot-bad");
-            punto.getStyleClass().add(ab ? "dot-ok" : "dot-bad");
-            cajaTitulo.setText(ab ? "Caja Abierta" : "Caja Cerrada");
-            cajaSub.setText(String.format(Locale.US, "Monto base: RD$ %,.0f", Estado.caja.getMontoBase()));
-            cajaBadge.setText(String.format("#%03d", Estado.caja.getIdCaja()));
-        };
-        Estado.cajaAbierta.addListener((o, a, b) -> actualizarCaja.run());
-        actualizarCaja.run();
+        if (puedeCaja) {
+            soloEscritorio.add(cajaCard);
+            Runnable actualizarCaja = () -> {
+                boolean ab = Estado.cajaAbierta.get();
+                punto.getStyleClass().removeAll("dot-ok", "dot-bad");
+                punto.getStyleClass().add(ab ? "dot-ok" : "dot-bad");
+                cajaTitulo.setText(ab ? "Caja Abierta" : "Caja Cerrada");
+                cajaSub.setText(String.format(Locale.US, "Monto base: RD$ %,.0f", Estado.caja.getMontoBase()));
+                cajaBadge.setText(String.format("#%03d", Estado.caja.getIdCaja()));
+            };
+            Estado.cajaAbierta.addListener((o, a, b) -> actualizarCaja.run());
+            actualizarCaja.run();
+        } else {
+            cajaCard.setVisible(false);
+            cajaCard.setManaged(false);
+        }
 
         menu.setPadding(new Insets(8, 0, 0, 0));
         menu.getChildren().setAll(nodosMenuLateral());
@@ -221,7 +227,10 @@ public class AppShell extends BorderPane {
         VBox.setVgrow(menuScroll, Priority.ALWAYS);
 
         // Tarjeta de usuario
-        String iniciales = "" + Estado.usuario.getNombre().charAt(0) + Estado.usuario.getApellido().charAt(0);
+        String nom = Estado.usuario.getNombre();
+        String ape = Estado.usuario.getApellido();
+        String iniciales = (nom != null && !nom.isEmpty() ? nom.substring(0, 1) : "")
+                + (ape != null && !ape.isEmpty() ? ape.substring(0, 1) : "");
         VBox info = new VBox(1, Ui.label(Estado.usuario.getNombreCompleto(), "user-name"),
                 Ui.label(Estado.usuario.getRol().getNombre() + (Estado.usuario.getLicencia() == null ? "" : " / " + Estado.usuario.getLicencia()), "user-role"));
         soloEscritorio.add(info);

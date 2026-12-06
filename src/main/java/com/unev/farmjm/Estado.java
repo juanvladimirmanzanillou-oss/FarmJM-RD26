@@ -44,17 +44,22 @@ public class Estado {
     /** Se ejecuta en un hilo de fondo (Task). */
     public static Carga cargar(Usuario u) {
         CajaService cajas = new CajaService();
-        Caja c = cajas.cargar(u);
+        boolean puedeCaja = Permisos.puede(u, Modulo.CAJA, Accion.VER);
+        Caja c = puedeCaja ? cajas.cargar(u)
+                : new Caja(0, u, CajaService.MONTO_BASE, java.time.LocalDateTime.now(), null, false);
+        double efectivo = puedeCaja ? cajas.efectivo(c) : 0;
         List<Medicamento> meds = Permisos.puede(u, Modulo.INVENTARIO, Accion.VER)
                 ? new MedicamentoService().listar(u) : new ArrayList<>();
         FacturaService fs = new FacturaService();
         List<LogActividad> l = new ArrayList<>();
-        try {
-            l = new LogDAO().recientes(200);
-        } catch (SQLException e) {
-            Log.error("No se pudo cargar el log de actividad", e);
+        if (Permisos.puede(u, Modulo.AUDITORIA, Accion.VER)) {
+            try {
+                l = new LogDAO().recientes(200);
+            } catch (SQLException e) {
+                Log.error("No se pudo cargar el log de actividad", e);
+            }
         }
-        return new Carga(u, c, cajas.efectivo(c), meds, fs.comprobantes(), fs.descuentos(), l);
+        return new Carga(u, c, efectivo, meds, fs.comprobantes(), fs.descuentos(), l);
     }
 
     /** Se ejecuta en el hilo de JavaFX. */

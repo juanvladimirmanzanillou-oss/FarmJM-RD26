@@ -270,8 +270,9 @@ INSERT INTO rol (nombre, descripcion) VALUES
  ('Farmacéutico','Atiende ventas y consulta inventario'),
  ('Cajero','Gestiona ventas, pagos y apertura y cierre de su caja'),
  ('Encargado de Inventario','Gestiona medicamentos, lotes, compras y ajustes de existencias');
--- Usuarios de prueba (un usuario por rol). Claves con BCrypt; el 2FA se activa en el primer ingreso.
--- Registro inicial de usuario omitido en el paquete para proteger credenciales.
+-- Usuarios iniciales omitidos en el paquete para proteger credenciales.
+-- Cree la primera cuenta Administrador con: java -cp target/farmjm-2.0.jar com.unev.farmjm.CrearAdmin
+-- (o por variables de entorno FARMJM_ADMIN_USER / FARMJM_ADMIN_PASSWORD).
 
 INSERT INTO categoria (nombre) VALUES ('Antibióticos'),('Analgésicos'),('Cardiovasculares'),('Controlados'),('Gastroprotectores');
 INSERT INTO proveedor (nombre, rnc, telefono, direccion) VALUES ('Distribuidora Farma RD','1-30-55555-1','809-555-0100','Santo Domingo');
@@ -299,91 +300,107 @@ INSERT INTO inventario (id_producto, existencia, stock_minimo, ultima_actualizac
 SELECT id_producto, stock, 10, NOW() FROM producto;
 INSERT INTO comprobante_fiscal (tipo, descripcion) VALUES ('B01','Crédito Fiscal'),('B02','Consumidor Final'),('B14','Regímenes Especiales'),('B15','Gubernamental');
 INSERT INTO descuento (nombre, porcentaje) VALUES ('Sin descuento',0),('Adulto mayor',10),('Seguro médico',15);
-INSERT INTO caja (id_usuario, monto_base, apertura, abierta) VALUES (3, 5000.00, NOW(), 1);
+INSERT INTO caja (id_usuario, monto_base, apertura, abierta)
+SELECT u.id_usuario, 5000.00, NOW(), 1 FROM usuario u WHERE u.id_usuario = 3;
 INSERT INTO medico (nombre, exequatur, especialidad) VALUES ('Dra. Laura Méndez','Exequátur 11245','Medicina general');
 INSERT INTO cliente (nombre, cedula_rnc, telefono, email) VALUES
  ('María Pérez','001-0000001-1','809-555-0111','maria@correo.test'),
  ('José Martínez','001-0000002-2','809-555-0222',NULL),
  ('Farmacia Vecina SRL','1-31-00001-1','809-555-0333','compras@vecina.test');
-INSERT INTO log_actividad (id_usuario, accion, modulo, fecha) VALUES (3,'Apertura de caja #001 con base RD$ 5,000.00','Caja',NOW());
+INSERT INTO log_actividad (id_usuario, accion, modulo, fecha)
+SELECT u.id_usuario, 'Apertura de caja #001 con base RD$ 5,000.00', 'Caja', NOW() FROM usuario u WHERE u.id_usuario = 3;
 
 
--- Facturas de ejemplo de los últimos 7 días (alimentan el dashboard y los reportes)
-INSERT INTO factura (id_factura, numero, ncf, fecha, subtotal, descuento_aplicado, itbis, total, id_cliente, id_usuario, id_caja, id_comprobante, id_descuento) VALUES
- (1,'F-00001','B0200000001',DATE_SUB(CONCAT(CURDATE(),' 08:40:00'), INTERVAL 6 DAY),375.00,0.00,67.50,442.50,NULL,3,1,2,1),
- (2,'F-00002','B0200000002',DATE_SUB(CONCAT(CURDATE(),' 11:50:00'), INTERVAL 6 DAY),640.00,0.00,115.20,755.20,NULL,2,1,2,1),
- (3,'F-00003','B0200000003',DATE_SUB(CONCAT(CURDATE(),' 14:23:00'), INTERVAL 6 DAY),1355.00,203.25,207.31,1359.06,NULL,3,1,2,3),
- (4,'F-00004','B0200000004',DATE_SUB(CONCAT(CURDATE(),' 17:41:00'), INTERVAL 6 DAY),2130.00,0.00,383.40,2513.40,NULL,3,1,2,1),
- (5,'F-00005','B0200000005',DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 5 DAY),2020.00,303.00,309.06,2026.06,NULL,2,1,2,3),
- (6,'F-00006','B0200000006',DATE_SUB(CONCAT(CURDATE(),' 11:55:00'), INTERVAL 5 DAY),420.00,63.00,64.26,421.26,NULL,3,1,2,3),
- (7,'F-00007','B0200000007',DATE_SUB(CONCAT(CURDATE(),' 08:34:00'), INTERVAL 4 DAY),250.00,0.00,45.00,295.00,NULL,3,1,2,1),
- (8,'F-00008','B0200000008',DATE_SUB(CONCAT(CURDATE(),' 11:38:00'), INTERVAL 4 DAY),45.00,4.50,7.29,47.79,NULL,3,1,2,2),
- (9,'F-00009','B0200000009',DATE_SUB(CONCAT(CURDATE(),' 14:37:00'), INTERVAL 4 DAY),1055.00,158.25,161.41,1058.16,NULL,3,1,2,3),
- (10,'F-00010','B0200000010',DATE_SUB(CONCAT(CURDATE(),' 08:22:00'), INTERVAL 3 DAY),285.00,28.50,46.17,302.67,NULL,3,1,2,2),
- (11,'F-00011','B0200000011',DATE_SUB(CONCAT(CURDATE(),' 11:02:00'), INTERVAL 3 DAY),630.00,0.00,113.40,743.40,NULL,2,1,2,1),
- (12,'F-00012','B0200000012',DATE_SUB(CONCAT(CURDATE(),' 08:44:00'), INTERVAL 2 DAY),835.00,0.00,150.30,985.30,NULL,3,1,2,1),
- (13,'F-00013','B0200000013',DATE_SUB(CONCAT(CURDATE(),' 11:18:00'), INTERVAL 2 DAY),920.00,0.00,165.60,1085.60,NULL,3,1,2,1),
- (14,'F-00014','B0200000014',DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 1 DAY),180.00,0.00,32.40,212.40,NULL,3,1,2,1),
- (15,'F-00015','B0200000015',DATE_SUB(CONCAT(CURDATE(),' 11:01:00'), INTERVAL 1 DAY),1895.00,284.25,289.94,1900.69,NULL,2,1,2,3),
- (16,'F-00016','B0200000016',DATE_SUB(CONCAT(CURDATE(),' 08:14:00'), INTERVAL 0 DAY),45.00,4.50,7.29,47.79,NULL,3,1,2,2),
- (17,'F-00017','B0200000017',DATE_SUB(CONCAT(CURDATE(),' 11:32:00'), INTERVAL 0 DAY),1590.00,0.00,286.20,1876.20,NULL,3,1,2,1);
-INSERT INTO detalle_factura (id_factura, id_producto, cantidad, precio_unitario, subtotal) VALUES
- (1,2,1,35.00,35.00),
- (1,5,2,45.00,90.00),
- (1,1,1,250.00,250.00),
- (2,7,2,320.00,640.00),
- (3,2,1,35.00,35.00),
- (3,7,3,320.00,960.00),
- (3,6,2,180.00,360.00),
- (4,1,3,250.00,750.00),
- (4,7,3,320.00,960.00),
- (4,3,1,420.00,420.00),
- (5,7,2,320.00,640.00),
- (5,6,3,180.00,540.00),
- (5,3,2,420.00,840.00),
- (6,3,1,420.00,420.00),
- (7,1,1,250.00,250.00),
- (8,5,1,45.00,45.00),
- (9,3,1,420.00,420.00),
- (9,1,2,250.00,500.00),
- (9,5,3,45.00,135.00),
- (10,1,1,250.00,250.00),
- (10,2,1,35.00,35.00),
- (11,6,3,180.00,540.00),
- (11,5,2,45.00,90.00),
- (12,1,1,250.00,250.00),
- (12,6,3,180.00,540.00),
- (12,5,1,45.00,45.00),
- (13,1,2,250.00,500.00),
- (13,3,1,420.00,420.00),
- (14,6,1,180.00,180.00),
- (15,1,2,250.00,500.00),
- (15,3,3,420.00,1260.00),
- (15,5,3,45.00,135.00),
- (16,5,1,45.00,45.00),
- (17,6,3,180.00,540.00),
- (17,5,2,45.00,90.00),
- (17,7,3,320.00,960.00);
-INSERT INTO pago (id_factura, metodo, monto, fecha) VALUES
- (1,'Tarjeta',442.50,DATE_SUB(CONCAT(CURDATE(),' 08:40:00'), INTERVAL 6 DAY)),
- (2,'Efectivo',755.20,DATE_SUB(CONCAT(CURDATE(),' 11:50:00'), INTERVAL 6 DAY)),
- (3,'Mixto',1359.06,DATE_SUB(CONCAT(CURDATE(),' 14:23:00'), INTERVAL 6 DAY)),
- (4,'Tarjeta',2513.40,DATE_SUB(CONCAT(CURDATE(),' 17:41:00'), INTERVAL 6 DAY)),
- (5,'Efectivo',2026.06,DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 5 DAY)),
- (6,'Tarjeta',421.26,DATE_SUB(CONCAT(CURDATE(),' 11:55:00'), INTERVAL 5 DAY)),
- (7,'Efectivo',295.00,DATE_SUB(CONCAT(CURDATE(),' 08:34:00'), INTERVAL 4 DAY)),
- (8,'Mixto',47.79,DATE_SUB(CONCAT(CURDATE(),' 11:38:00'), INTERVAL 4 DAY)),
- (9,'Tarjeta',1058.16,DATE_SUB(CONCAT(CURDATE(),' 14:37:00'), INTERVAL 4 DAY)),
- (10,'Efectivo',302.67,DATE_SUB(CONCAT(CURDATE(),' 08:22:00'), INTERVAL 3 DAY)),
- (11,'Tarjeta',743.40,DATE_SUB(CONCAT(CURDATE(),' 11:02:00'), INTERVAL 3 DAY)),
- (12,'Efectivo',985.30,DATE_SUB(CONCAT(CURDATE(),' 08:44:00'), INTERVAL 2 DAY)),
- (13,'Mixto',1085.60,DATE_SUB(CONCAT(CURDATE(),' 11:18:00'), INTERVAL 2 DAY)),
- (14,'Tarjeta',212.40,DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 1 DAY)),
- (15,'Efectivo',1900.69,DATE_SUB(CONCAT(CURDATE(),' 11:01:00'), INTERVAL 1 DAY)),
- (16,'Tarjeta',47.79,DATE_SUB(CONCAT(CURDATE(),' 08:14:00'), INTERVAL 0 DAY)),
- (17,'Efectivo',1876.20,DATE_SUB(CONCAT(CURDATE(),' 11:32:00'), INTERVAL 0 DAY));
+-- Facturas de ejemplo de los últimos 7 días (solo se insertan si existen los usuarios/caja de ejemplo)
+INSERT INTO factura (id_factura, numero, ncf, fecha, subtotal, descuento_aplicado, itbis, total, id_cliente, id_usuario, id_caja, id_comprobante, id_descuento)
+SELECT t.id_factura, t.numero, t.ncf, t.fecha, t.subtotal, t.descuento_aplicado, t.itbis, t.total, t.id_cliente, t.id_usuario, t.id_caja, t.id_comprobante, t.id_descuento
+FROM (
+ SELECT 1 AS id_factura,'F-00001' AS numero,'B0200000001' AS ncf,DATE_SUB(CONCAT(CURDATE(),' 08:40:00'), INTERVAL 6 DAY) AS fecha,375.00 AS subtotal,0.00 AS descuento_aplicado,67.50 AS itbis,442.50 AS total,NULL AS id_cliente,3 AS id_usuario,1 AS id_caja,2 AS id_comprobante,1 AS id_descuento UNION ALL
+ SELECT 2,'F-00002','B0200000002',DATE_SUB(CONCAT(CURDATE(),' 11:50:00'), INTERVAL 6 DAY),640.00,0.00,115.20,755.20,NULL,2,1,2,1 UNION ALL
+ SELECT 3,'F-00003','B0200000003',DATE_SUB(CONCAT(CURDATE(),' 14:23:00'), INTERVAL 6 DAY),1355.00,203.25,207.31,1359.06,NULL,3,1,2,3 UNION ALL
+ SELECT 4,'F-00004','B0200000004',DATE_SUB(CONCAT(CURDATE(),' 17:41:00'), INTERVAL 6 DAY),2130.00,0.00,383.40,2513.40,NULL,3,1,2,1 UNION ALL
+ SELECT 5,'F-00005','B0200000005',DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 5 DAY),2020.00,303.00,309.06,2026.06,NULL,2,1,2,3 UNION ALL
+ SELECT 6,'F-00006','B0200000006',DATE_SUB(CONCAT(CURDATE(),' 11:55:00'), INTERVAL 5 DAY),420.00,63.00,64.26,421.26,NULL,3,1,2,3 UNION ALL
+ SELECT 7,'F-00007','B0200000007',DATE_SUB(CONCAT(CURDATE(),' 08:34:00'), INTERVAL 4 DAY),250.00,0.00,45.00,295.00,NULL,3,1,2,1 UNION ALL
+ SELECT 8,'F-00008','B0200000008',DATE_SUB(CONCAT(CURDATE(),' 11:38:00'), INTERVAL 4 DAY),45.00,4.50,7.29,47.79,NULL,3,1,2,2 UNION ALL
+ SELECT 9,'F-00009','B0200000009',DATE_SUB(CONCAT(CURDATE(),' 14:37:00'), INTERVAL 4 DAY),1055.00,158.25,161.41,1058.16,NULL,3,1,2,3 UNION ALL
+ SELECT 10,'F-00010','B0200000010',DATE_SUB(CONCAT(CURDATE(),' 08:22:00'), INTERVAL 3 DAY),285.00,28.50,46.17,302.67,NULL,3,1,2,2 UNION ALL
+ SELECT 11,'F-00011','B0200000011',DATE_SUB(CONCAT(CURDATE(),' 11:02:00'), INTERVAL 3 DAY),630.00,0.00,113.40,743.40,NULL,2,1,2,1 UNION ALL
+ SELECT 12,'F-00012','B0200000012',DATE_SUB(CONCAT(CURDATE(),' 08:44:00'), INTERVAL 2 DAY),835.00,0.00,150.30,985.30,NULL,3,1,2,1 UNION ALL
+ SELECT 13,'F-00013','B0200000013',DATE_SUB(CONCAT(CURDATE(),' 11:18:00'), INTERVAL 2 DAY),920.00,0.00,165.60,1085.60,NULL,3,1,2,1 UNION ALL
+ SELECT 14,'F-00014','B0200000014',DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 1 DAY),180.00,0.00,32.40,212.40,NULL,3,1,2,1 UNION ALL
+ SELECT 15,'F-00015','B0200000015',DATE_SUB(CONCAT(CURDATE(),' 11:01:00'), INTERVAL 1 DAY),1895.00,284.25,289.94,1900.69,NULL,2,1,2,3 UNION ALL
+ SELECT 16,'F-00016','B0200000016',DATE_SUB(CONCAT(CURDATE(),' 08:14:00'), INTERVAL 0 DAY),45.00,4.50,7.29,47.79,NULL,3,1,2,2 UNION ALL
+ SELECT 17,'F-00017','B0200000017',DATE_SUB(CONCAT(CURDATE(),' 11:32:00'), INTERVAL 0 DAY),1590.00,0.00,286.20,1876.20,NULL,3,1,2,1
+) t
+JOIN usuario u ON u.id_usuario = t.id_usuario
+JOIN caja c ON c.id_caja = t.id_caja;
+INSERT INTO detalle_factura (id_factura, id_producto, cantidad, precio_unitario, subtotal)
+SELECT t.id_factura, t.id_producto, t.cantidad, t.precio_unitario, t.subtotal
+FROM (
+ SELECT 1 AS id_factura,2 AS id_producto,1 AS cantidad,35.00 AS precio_unitario,35.00 AS subtotal UNION ALL
+ SELECT 1,5,2,45.00,90.00 UNION ALL
+ SELECT 1,1,1,250.00,250.00 UNION ALL
+ SELECT 2,7,2,320.00,640.00 UNION ALL
+ SELECT 3,2,1,35.00,35.00 UNION ALL
+ SELECT 3,7,3,320.00,960.00 UNION ALL
+ SELECT 3,6,2,180.00,360.00 UNION ALL
+ SELECT 4,1,3,250.00,750.00 UNION ALL
+ SELECT 4,7,3,320.00,960.00 UNION ALL
+ SELECT 4,3,1,420.00,420.00 UNION ALL
+ SELECT 5,7,2,320.00,640.00 UNION ALL
+ SELECT 5,6,3,180.00,540.00 UNION ALL
+ SELECT 5,3,2,420.00,840.00 UNION ALL
+ SELECT 6,3,1,420.00,420.00 UNION ALL
+ SELECT 7,1,1,250.00,250.00 UNION ALL
+ SELECT 8,5,1,45.00,45.00 UNION ALL
+ SELECT 9,3,1,420.00,420.00 UNION ALL
+ SELECT 9,1,2,250.00,500.00 UNION ALL
+ SELECT 9,5,3,45.00,135.00 UNION ALL
+ SELECT 10,1,1,250.00,250.00 UNION ALL
+ SELECT 10,2,1,35.00,35.00 UNION ALL
+ SELECT 11,6,3,180.00,540.00 UNION ALL
+ SELECT 11,5,2,45.00,90.00 UNION ALL
+ SELECT 12,1,1,250.00,250.00 UNION ALL
+ SELECT 12,6,3,180.00,540.00 UNION ALL
+ SELECT 12,5,1,45.00,45.00 UNION ALL
+ SELECT 13,1,2,250.00,500.00 UNION ALL
+ SELECT 13,3,1,420.00,420.00 UNION ALL
+ SELECT 14,6,1,180.00,180.00 UNION ALL
+ SELECT 15,1,2,250.00,500.00 UNION ALL
+ SELECT 15,3,3,420.00,1260.00 UNION ALL
+ SELECT 15,5,3,45.00,135.00 UNION ALL
+ SELECT 16,5,1,45.00,45.00 UNION ALL
+ SELECT 17,6,3,180.00,540.00 UNION ALL
+ SELECT 17,5,2,45.00,90.00 UNION ALL
+ SELECT 17,7,3,320.00,960.00
+) t
+JOIN factura f ON f.id_factura = t.id_factura;
+INSERT INTO pago (id_factura, metodo, monto, fecha)
+SELECT t.id_factura, t.metodo, t.monto, t.fecha
+FROM (
+ SELECT 1 AS id_factura,'Tarjeta' AS metodo,442.50 AS monto,DATE_SUB(CONCAT(CURDATE(),' 08:40:00'), INTERVAL 6 DAY) AS fecha UNION ALL
+ SELECT 2,'Efectivo',755.20,DATE_SUB(CONCAT(CURDATE(),' 11:50:00'), INTERVAL 6 DAY) UNION ALL
+ SELECT 3,'Mixto',1359.06,DATE_SUB(CONCAT(CURDATE(),' 14:23:00'), INTERVAL 6 DAY) UNION ALL
+ SELECT 4,'Tarjeta',2513.40,DATE_SUB(CONCAT(CURDATE(),' 17:41:00'), INTERVAL 6 DAY) UNION ALL
+ SELECT 5,'Efectivo',2026.06,DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 5 DAY) UNION ALL
+ SELECT 6,'Tarjeta',421.26,DATE_SUB(CONCAT(CURDATE(),' 11:55:00'), INTERVAL 5 DAY) UNION ALL
+ SELECT 7,'Efectivo',295.00,DATE_SUB(CONCAT(CURDATE(),' 08:34:00'), INTERVAL 4 DAY) UNION ALL
+ SELECT 8,'Mixto',47.79,DATE_SUB(CONCAT(CURDATE(),' 11:38:00'), INTERVAL 4 DAY) UNION ALL
+ SELECT 9,'Tarjeta',1058.16,DATE_SUB(CONCAT(CURDATE(),' 14:37:00'), INTERVAL 4 DAY) UNION ALL
+ SELECT 10,'Efectivo',302.67,DATE_SUB(CONCAT(CURDATE(),' 08:22:00'), INTERVAL 3 DAY) UNION ALL
+ SELECT 11,'Tarjeta',743.40,DATE_SUB(CONCAT(CURDATE(),' 11:02:00'), INTERVAL 3 DAY) UNION ALL
+ SELECT 12,'Efectivo',985.30,DATE_SUB(CONCAT(CURDATE(),' 08:44:00'), INTERVAL 2 DAY) UNION ALL
+ SELECT 13,'Mixto',1085.60,DATE_SUB(CONCAT(CURDATE(),' 11:18:00'), INTERVAL 2 DAY) UNION ALL
+ SELECT 14,'Tarjeta',212.40,DATE_SUB(CONCAT(CURDATE(),' 08:54:00'), INTERVAL 1 DAY) UNION ALL
+ SELECT 15,'Efectivo',1900.69,DATE_SUB(CONCAT(CURDATE(),' 11:01:00'), INTERVAL 1 DAY) UNION ALL
+ SELECT 16,'Tarjeta',47.79,DATE_SUB(CONCAT(CURDATE(),' 08:14:00'), INTERVAL 0 DAY) UNION ALL
+ SELECT 17,'Efectivo',1876.20,DATE_SUB(CONCAT(CURDATE(),' 11:32:00'), INTERVAL 0 DAY)
+) t
+JOIN factura f ON f.id_factura = t.id_factura;
+INSERT INTO bitacora_acceso (id_usuario, username, fecha, resultado, detalle)
+SELECT u.id_usuario, u.username, NOW(), 'EXITOSO', 'Dato de ejemplo' FROM usuario u WHERE u.id_usuario = 1;
 INSERT INTO bitacora_acceso (id_usuario, username, fecha, resultado, detalle) VALUES
- (1,'admin',NOW(),'EXITOSO','Dato de ejemplo'),
  (NULL,'desconocido',NOW(),'FALLIDO','Usuario inexistente');
 
 -- Verificación

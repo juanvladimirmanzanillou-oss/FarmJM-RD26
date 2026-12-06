@@ -50,6 +50,13 @@ public class DashboardService {
                 k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Clientes activos", String.valueOf(dao.clientesActivos()), "normal"));
+            } else if (Permisos.ENCARGADO_INVENTARIO.equals(rol)) {
+                subtitulo = "Vista de inventario: existencias, lotes próximos a vencer y compras";
+                k.add(new Kpi("Medicamentos activos", String.valueOf(dao.medicamentosActivos()), "normal"));
+                k.add(new Kpi("Unidades en stock", String.valueOf(dao.unidadesEnStock()), "ok"));
+                k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
+                k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
+                k.add(new Kpi("Compras del mes", String.valueOf(dao.comprasMes()), "normal"));
             } else {
                 subtitulo = "Vista de mostrador: sus ventas y los productos que necesitan atención";
                 k.add(new Kpi("Mis ventas de hoy", Fmt.dinero(dao.ventasHoy(filtro)), "ok"));

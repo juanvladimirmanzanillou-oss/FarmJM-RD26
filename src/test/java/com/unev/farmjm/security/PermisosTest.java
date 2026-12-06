@@ -55,5 +55,31 @@ class PermisosTest {
         assertFalse(Permisos.puede(usuario(Permisos.ADMINISTRADOR, false), Modulo.DASHBOARD, Accion.VER));
         assertFalse(Permisos.puede((Usuario) null, Modulo.DASHBOARD, Accion.VER));
         assertFalse(Permisos.puede(usuario("Invitado", true), Modulo.DASHBOARD, Accion.VER));
+        assertTrue(Permisos.esAdministrador(usuario(Permisos.ADMINISTRADOR, true)));
+        assertFalse(Permisos.esAdministrador(usuario(Permisos.ADMINISTRADOR, false)));
+        assertFalse(Permisos.esAdministrador(usuario(Permisos.SUPERVISOR, true)));
+        assertFalse(Permisos.esAdministrador(null));
+    }
+
+    @Test
+    @DisplayName("UT-14b Permisos: Cajero y Encargado de Inventario respetan su matriz de módulos")
+    void cajeroYEncargadoInventario() {
+        Usuario caj = usuario(Permisos.CAJERO, true);
+        assertTrue(Permisos.puede(caj, Modulo.POS, Accion.CREAR));
+        assertTrue(Permisos.puede(caj, Modulo.CAJA, Accion.EDITAR));
+        assertTrue(Permisos.puede(caj, Modulo.REPORTES, Accion.REPORTAR));
+        assertFalse(Permisos.puede(caj, Modulo.COMPRAS, Accion.VER));
+        assertFalse(Permisos.puede(caj, Modulo.USUARIOS, Accion.VER));
+        assertFalse(Permisos.puede(caj, Modulo.INVENTARIO, Accion.CREAR));
+
+        Usuario inv = usuario(Permisos.ENCARGADO_INVENTARIO, true);
+        assertTrue(Permisos.puede(inv, Modulo.INVENTARIO, Accion.EDITAR));
+        assertTrue(Permisos.puede(inv, Modulo.INVENTARIO, Accion.REPORTAR));
+        assertTrue(Permisos.puede(inv, Modulo.COMPRAS, Accion.CREAR));
+        assertTrue(Permisos.puede(inv, Modulo.REPORTES, Accion.REPORTAR));
+        assertFalse(Permisos.puede(inv, Modulo.POS, Accion.VER));
+        assertFalse(Permisos.puede(inv, Modulo.CAJA, Accion.VER));
+        assertFalse(Permisos.puede(inv, Modulo.USUARIOS, Accion.VER));
+        assertFalse(Permisos.puede(inv, Modulo.INVENTARIO, Accion.ELIMINAR));
     }
 }

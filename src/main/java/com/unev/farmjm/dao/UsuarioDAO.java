@@ -32,6 +32,29 @@ public class UsuarioDAO {
         }
     }
 
+    public Usuario buscarPorId(int idUsuario) throws SQLException {
+        try (Connection con = ConexionBD.getConexion();
+             PreparedStatement ps = con.prepareStatement(LISTAR + "WHERE u.id_usuario = ?")) {
+            ps.setInt(1, idUsuario);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapear(rs, false) : null;
+            }
+        }
+    }
+
+    public int contarAdministradoresActivosExcluyendo(int idUsuario) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM usuario u JOIN rol r ON r.id_rol = u.id_rol " +
+                     "WHERE r.nombre = 'Administrador' AND u.activo = 1 AND u.id_usuario <> ?";
+        try (Connection con = ConexionBD.getConexion();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idUsuario);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
     public List<Usuario> listar() throws SQLException {
         List<Usuario> l = new ArrayList<>();
         try (Connection con = ConexionBD.getConexion();
@@ -72,7 +95,7 @@ public class UsuarioDAO {
             ps.setBoolean(5, u.isActivo());
             ps.setInt(6, u.getRol().getIdRol());
             ps.setInt(7, u.getIdUsuario());
-            ps.executeUpdate();
+            if (ps.executeUpdate() != 1) throw new SQLException("El usuario indicado no existe.");
         }
     }
 
@@ -114,7 +137,11 @@ public class UsuarioDAO {
 
     /** Restablece el 2FA: el usuario deberá escanear un QR nuevo en su próximo ingreso. */
     public void resetTotp(int idUsuario) throws SQLException {
-        ejecutar("UPDATE usuario SET totp_secret=NULL, totp_activo=0, intentos_fallidos=0, bloqueado_hasta=NULL WHERE id_usuario=?", idUsuario);
+        String sql = "UPDATE usuario SET totp_secret=NULL, totp_activo=0, intentos_fallidos=0, bloqueado_hasta=NULL WHERE id_usuario=?";
+        try (Connection con = ConexionBD.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idUsuario);
+            if (ps.executeUpdate() != 1) throw new SQLException("El usuario indicado no existe.");
+        }
     }
 
     private void ejecutar(String sql, Object... params) throws SQLException {

@@ -25,7 +25,7 @@ public class DashboardService {
     public DashboardData cargar(Usuario u) {
         Permisos.exigir(u, Modulo.DASHBOARD, Accion.VER);
         String rol = u.getRol().getNombre();
-        boolean propio = !Permisos.ADMINISTRADOR.equals(rol) && !Permisos.SUPERVISOR.equals(rol) && !Permisos.VISITANTE.equals(rol);
+        boolean propio = !Permisos.ADMINISTRADOR.equals(rol) && !Permisos.SUPERVISOR.equals(rol);
         Integer filtro = propio ? u.getIdUsuario() : null;
         try {
             List<Kpi> k = new ArrayList<>();
@@ -47,15 +47,6 @@ public class DashboardService {
                 k.add(new Kpi("Ventas del mes", Fmt.dinero(dao.ventasMes(null)), "ok"));
                 k.add(new Kpi("Ventas de hoy", Fmt.dinero(dao.ventasHoy(null)), "normal"));
                 k.add(new Kpi("Facturas de hoy", String.valueOf(dao.facturasHoy(null)), "normal"));
-                k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
-                k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
-                k.add(new Kpi("Clientes activos", String.valueOf(dao.clientesActivos()), "normal"));
-            } else if (Permisos.VISITANTE.equals(rol)) {
-                subtitulo = "Modo demostración (solo lectura): ventas e inventario del negocio";
-                k.add(new Kpi("Ventas del mes", Fmt.dinero(dao.ventasMes(null)), "ok"));
-                k.add(new Kpi("Ventas de hoy", Fmt.dinero(dao.ventasHoy(null)), "normal"));
-                k.add(new Kpi("Facturas de hoy", String.valueOf(dao.facturasHoy(null)), "normal"));
-                k.add(new Kpi("Medicamentos activos", String.valueOf(dao.medicamentosActivos()), "normal"));
                 k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Clientes activos", String.valueOf(dao.clientesActivos()), "normal"));

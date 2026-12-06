@@ -10,7 +10,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -63,7 +62,7 @@ public class AppShell extends BorderPane {
     private final ScrollPane barraInferior = new ScrollPane(barraNav);
     private final HBox menuSuperior = new HBox(4);
     private final ScrollPane menuSuperiorScroll = new ScrollPane(menuSuperior);
-    private final Map<ButtonBase, List<RutaMenu>> rutasMenuSuperior = new LinkedHashMap<>();
+    private final Map<MenuButton, List<RutaMenu>> rutasMenuSuperior = new LinkedHashMap<>();
     private final HBox atajos = new HBox(10);
     private final Map<String, Button> botonesSubmenu = new LinkedHashMap<>();
     private final Map<String, VBox> submenus = new LinkedHashMap<>();
@@ -381,8 +380,12 @@ public class AppShell extends BorderPane {
     }
 
     private List<OpcionSubmenu> opcionesSubmenu(String modulo) {
-        List<OpcionSubmenu> opciones = switch (modulo) {
-            case DASHBOARD -> List.of();
+        return switch (modulo) {
+            case DASHBOARD -> List.of(
+                    new OpcionSubmenu("resumen", "Resumen general", "Vista inicial", "resumen"),
+                    new OpcionSubmenu("ventas", "Ventas de hoy", "Indicadores de venta", "ventas"),
+                    new OpcionSubmenu("inventario", "Inventario y alertas", "Existencias críticas", "inventario"),
+                    new OpcionSubmenu("actividad", "Actividad reciente", "Movimientos registrados", "actividad"));
             case POS -> List.of(
                     new OpcionSubmenu("productos", "Productos", "Búsqueda y selección", "productos"),
                     new OpcionSubmenu("carrito", "Carrito", "Cantidades y totales", "carrito"),
@@ -427,12 +430,6 @@ public class AppShell extends BorderPane {
                     new OpcionSubmenu("accesos", "Bitácora de accesos", "Inicios exitosos y fallidos", "accesos"));
             default -> List.of();
         };
-        if (!Permisos.esVisitante(Estado.usuario)) return opciones;
-        return opciones.stream().filter(o -> !List.of("ajustes", "recepcion", "registro", "nueva", "cierre", "2fa").contains(o.id())).toList();
-    }
-
-    private boolean esRutaDeEscritura(RutaMenu ruta) {
-        return List.of("ajustes", "recepcion", "registro", "nueva", "cierre", "2fa").contains(ruta.seccion());
     }
 
     private record OpcionSubmenu(String id, String titulo, String detalle, String destino) { }
@@ -483,7 +480,11 @@ public class AppShell extends BorderPane {
 
         List<GrupoMenu> grupos = List.of(
                 new GrupoMenu("Inicio", List.of(
-                        new RutaMenu("Dashboard general", DASHBOARD, ""))),
+                        new RutaMenu("Dashboard general", DASHBOARD, ""),
+                        new RutaMenu("Resumen de indicadores", DASHBOARD, "resumen"),
+                        new RutaMenu("Ventas de hoy", DASHBOARD, "ventas"),
+                        new RutaMenu("Inventario y alertas", DASHBOARD, "inventario"),
+                        new RutaMenu("Actividad reciente", DASHBOARD, "actividad"))),
                 new GrupoMenu("Inventario", List.of(
                         new RutaMenu("Medicamentos y existencias", INVENTARIO, "medicamentos"),
                         new RutaMenu("Lotes y vencimientos", INVENTARIO, "lotes"),
@@ -512,31 +513,18 @@ public class AppShell extends BorderPane {
         );
 
         for (GrupoMenu grupo : grupos) {
-            List<RutaMenu> permitidas = grupo.rutas().stream()
-                    .filter(r -> vistas.containsKey(r.vista()))
-                    .filter(r -> !Permisos.esVisitante(Estado.usuario) || !esRutaDeEscritura(r))
-                    .toList();
+            List<RutaMenu> permitidas = grupo.rutas().stream().filter(r -> vistas.containsKey(r.vista())).toList();
             if (permitidas.isEmpty()) continue;
-            if (permitidas.size() == 1) {
-                RutaMenu ruta = permitidas.get(0);
-                Button boton = new Button(grupo.titulo());
-                boton.getStyleClass().add("top-menu-button");
-                boton.setAccessibleText(grupo.titulo());
-                boton.setOnAction(e -> navegarMenuSuperior(ruta));
-                rutasMenuSuperior.put(boton, permitidas);
-                menuSuperior.getChildren().add(boton);
-            } else {
-                MenuButton boton = new MenuButton(grupo.titulo());
-                boton.getStyleClass().add("top-menu-button");
-                boton.setAccessibleText(grupo.titulo() + ", menú desplegable");
-                for (RutaMenu ruta : permitidas) {
-                    MenuItem item = new MenuItem(ruta.etiqueta());
-                    item.setOnAction(e -> navegarMenuSuperior(ruta));
-                    boton.getItems().add(item);
-                }
-                rutasMenuSuperior.put(boton, permitidas);
-                menuSuperior.getChildren().add(boton);
+            MenuButton boton = new MenuButton(grupo.titulo());
+            boton.getStyleClass().add("top-menu-button");
+            boton.setAccessibleText(grupo.titulo() + ", menú desplegable");
+            for (RutaMenu ruta : permitidas) {
+                MenuItem item = new MenuItem(ruta.etiqueta());
+                item.setOnAction(e -> navegarMenuSuperior(ruta));
+                boton.getItems().add(item);
             }
+            rutasMenuSuperior.put(boton, permitidas);
+            menuSuperior.getChildren().add(boton);
         }
         menuSuperiorScroll.setPrefHeight(42);
         return menuSuperiorScroll;

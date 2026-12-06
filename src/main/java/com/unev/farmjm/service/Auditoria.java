@@ -3,7 +3,6 @@ package com.unev.farmjm.service;
 import com.unev.farmjm.dao.LogDAO;
 import com.unev.farmjm.model.LogActividad;
 import com.unev.farmjm.model.Usuario;
-import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.util.Log;
 
 import java.time.LocalDateTime;
@@ -19,7 +18,6 @@ public final class Auditoria {
     private Auditoria() { }
 
     public static void registrar(Usuario actor, String modulo, String accion) {
-        if (Permisos.esVisitante(actor)) return;   // el visitante del modo demostración no es un usuario de la base de datos
         LogActividad l = new LogActividad(0, actor, accion, modulo, LocalDateTime.now());
         try {
             DAO.insertar(l);

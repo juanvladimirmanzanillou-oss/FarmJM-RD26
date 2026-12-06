@@ -2,9 +2,6 @@ package com.unev.farmjm.ui;
 
 import com.unev.farmjm.Estado;
 import com.unev.farmjm.model.*;
-import com.unev.farmjm.security.Accion;
-import com.unev.farmjm.security.Modulo;
-import com.unev.farmjm.security.Permisos;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
@@ -45,9 +42,6 @@ public class RecetasView extends VBox implements Refrescable {
         ));
 
         Button btnNueva = Ui.boton("＋ Registrar receta médica", "primary-btn", this::abrirFormularioReceta);
-        boolean puedeCrear = Permisos.puede(Estado.usuario, Modulo.RECETAS, Accion.CREAR);
-        btnNueva.setVisible(puedeCrear);
-        btnNueva.setManaged(puedeCrear);
         filtroTipo.getItems().setAll("Todas las recetas", "Solo controlados (Psicotrópicos)", "Recetas estándar");
         filtroTipo.getSelectionModel().selectFirst();
         filtroTipo.getStyleClass().add("combo-clean");

@@ -8,7 +8,6 @@ import com.unev.farmjm.db.ConexionBD;
 import com.unev.farmjm.model.*;
 import com.unev.farmjm.security.Accion;
 import com.unev.farmjm.security.Modulo;
-import com.unev.farmjm.security.Ocultar;
 import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.security.QrPng;
 import com.unev.farmjm.security.Totp;
@@ -29,8 +28,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.UnaryOperator;
 import java.util.concurrent.Executors;
 
 /**
@@ -47,12 +44,6 @@ public class WebServer {
     private static final long MIN = 60_000L;
     private static final int MAX_CUERPO_BYTES = 1_000_000;
     private static final SecureRandom RANDOM = new SecureRandom();
-    /** Modo demostración: entrada como "Visitante" (solo lectura, sin usuario, contraseña ni 2FA). Apagado por defecto; se activa con FARMJM_MODO_DEMO=true. */
-    private static final boolean MODO_DEMO = "true".equalsIgnoreCase(System.getenv("FARMJM_MODO_DEMO"));
-    private static final long DURACION_DEMO = 30 * MIN;
-    private static final int MAX_SESIONES_DEMO = 300;
-    private static final int MAX_REPORTES_DEMO = 5;   // PDF por visita en modo demostración
-    private final Map<String, AtomicInteger> reportesDemo = new ConcurrentHashMap<>();
     private final Map<String, Pendiente> pendientes = new ConcurrentHashMap<>();
     private final Map<String, Sesion> sesiones = new ConcurrentHashMap<>();
 
@@ -106,8 +97,6 @@ public class WebServer {
         // ---------- sin sesión
         if (ruta.equals("/login") && metodo.equals("POST")) { login(ex); return; }
         if (ruta.equals("/2fa") && metodo.equals("POST")) { segundoFactor(ex); return; }
-        if (ruta.equals("/demo") && metodo.equals("GET")) { enviar(ex, 200, mapa("disponible", MODO_DEMO)); return; }
-        if (ruta.equals("/demo") && metodo.equals("POST")) { entrarDemo(ex); return; }
 
         // ---------- con sesión
         Usuario u = actor(ex);
@@ -118,7 +107,7 @@ public class WebServer {
         } else if (ruta.equals("/yo")) {
             enviar(ex, 200, infoUsuario(u));
         } else if (ruta.equals("/dashboard")) {
-            enviar(ex, 200, dashboardJson(dashboard.cargar(u), u));
+            enviar(ex, 200, dashboardJson(dashboard.cargar(u)));
         } else if (ruta.equals("/categorias")) {
             List<Object> l = new ArrayList<>();
             for (Categoria c : medicamentos.categorias()) l.add(mapa("id", c.getIdCategoria(), "nombre", c.getNombre()));
@@ -137,10 +126,7 @@ public class WebServer {
         } else if (ruta.equals("/clientes") && metodo.equals("GET")) {
             List<Object> l = new ArrayList<>();
             for (Cliente c : clientes.listar(u)) {
-                boolean demo = Permisos.esVisitante(u);
-                l.add(mapa("id", c.getIdCliente(), "nombre", demo ? "Cliente de demostración " + c.getIdCliente() : c.getNombre(), "doc", nz(demo ? Ocultar.documento(c.getCedulaRnc()) : c.getCedulaRnc()),
-                        "telefono", nz(demo ? Ocultar.telefono(c.getTelefono()) : c.getTelefono()),
-                        "email", nz(demo ? Ocultar.email(c.getEmail()) : c.getEmail())));
+                l.add(mapa("id", c.getIdCliente(), "nombre", c.getNombre(), "doc", nz(c.getCedulaRnc()), "telefono", nz(c.getTelefono()), "email", nz(c.getEmail())));
             }
             enviar(ex, 200, l);
         } else if (ruta.equals("/clientes") && metodo.equals("POST")) {
@@ -157,10 +143,9 @@ public class WebServer {
         } else if (ruta.equals("/usuarios") && metodo.equals("GET")) {
             List<Object> l = new ArrayList<>();
             for (Usuario x : usuarios.listar(u)) {
-                boolean dm = Permisos.esVisitante(u);
-                l.add(mapa("id", x.getIdUsuario(), "username", dm ? "personal-demo" : x.getUsername(), "nombre", dm ? "Personal de demostración" : x.getNombre(), "apellido", dm ? "" : x.getApellido(),
-                        "email", nz(dm ? Ocultar.email(x.getEmail()) : x.getEmail()), "licencia", nz(dm ? Ocultar.documento(x.getLicencia()) : x.getLicencia()), "rolId", x.getRol().getIdRol(), "rol", x.getRol().getNombre(),
-                        "activo", x.isActivo(), "totp", dm ? false : x.isTotpActivo(), "bloqueado", dm ? false : x.estaBloqueado()));
+                l.add(mapa("id", x.getIdUsuario(), "username", x.getUsername(), "nombre", x.getNombre(), "apellido", x.getApellido(),
+                        "email", nz(x.getEmail()), "licencia", nz(x.getLicencia()), "rolId", x.getRol().getIdRol(), "rol", x.getRol().getNombre(),
+                        "activo", x.isActivo(), "totp", x.isTotpActivo(), "bloqueado", x.estaBloqueado()));
             }
             enviar(ex, 200, l);
         } else if (ruta.equals("/usuarios") && metodo.equals("POST")) {
@@ -184,7 +169,6 @@ public class WebServer {
         } else if (ruta.equals("/caja/abrir") && metodo.equals("POST")) {
             enviar(ex, 200, cajaJson(u, cajas.abrir(u, Json.num(cuerpo(ex), "montoBase"))));
         } else if (ruta.equals("/caja/cerrar") && metodo.equals("POST")) {
-            Permisos.exigir(u, Modulo.CAJA, Accion.EDITAR);
             Caja c = cajas.cargar(u);
             double contado = Json.num(cuerpo(ex), "contado");
             ArqueoCaja a = cajas.cerrar(u, c, cajas.efectivo(c), contado);
@@ -236,32 +220,6 @@ public class WebServer {
         enviar(ex, 200, r);
     }
 
-    /** Modo demostración: crea una sesión de solo lectura (rol Visitante). Solo funciona si FARMJM_MODO_DEMO=true. */
-    private void entrarDemo(HttpExchange ex) throws IOException {
-        if (!MODO_DEMO) { enviar(ex, 404, mapa("error", "Ruta no encontrada")); return; }
-        limpiar();
-        // Tope de visitantes simultáneos: si se llena, se retira la sesión de demostración más antigua.
-        List<Map.Entry<String, Sesion>> demos = new ArrayList<>();
-        for (Map.Entry<String, Sesion> e : sesiones.entrySet()) if (Permisos.esVisitante(e.getValue().usuario())) demos.add(e);
-        if (demos.size() >= MAX_SESIONES_DEMO) {
-            demos.stream().min(Comparator.comparingLong(e -> e.getValue().expira())).ifPresent(e -> sesiones.remove(e.getKey()));
-        }
-        Usuario v = new Usuario(0, "Juan", "Manzanillo", "", "demo-visitante", "", new Rol(0, Permisos.VISITANTE, "Modo demostración (solo lectura)"), true);
-        String t = nuevoToken();
-        sesiones.put(t, new Sesion(v, ahora() + DURACION_DEMO));
-        Map<String, Object> r = infoUsuario(v);
-        r.put("token", t);
-        enviar(ex, 200, r);
-    }
-
-    /** Modo demostración: reemplaza los nombres de usuario reales dentro de un texto. Para los demás roles no cambia nada. */
-    private UnaryOperator<String> sinUsuarios(Usuario u) {
-        if (!Permisos.esVisitante(u)) return s -> s;
-        List<String> nombres = new ArrayList<>();
-        try { for (Usuario x : usuarios.listar(u)) nombres.add(x.getUsername()); } catch (RuntimeException e) { /* sin lista, solo rigen las máscaras directas */ }
-        return s -> Ocultar.sinUsuarios(s, nombres);
-    }
-
     private Usuario actor(HttpExchange ex) {
         String t = token(ex);
         Sesion s = t == null ? null : sesiones.get(t);
@@ -281,7 +239,6 @@ public class WebServer {
         long n = ahora();
         pendientes.values().removeIf(p -> p.expira() < n);
         sesiones.values().removeIf(s -> s.expira() < n);
-        reportesDemo.keySet().removeIf(k -> !sesiones.containsKey(k));
     }
 
     private static String nuevoToken() {
@@ -299,7 +256,7 @@ public class WebServer {
             for (Accion a : Accion.values()) if (Permisos.puede(u, m, a)) acciones.add(a.name());
             if (!acciones.isEmpty()) permisos.put(m.name(), acciones);
         }
-        return mapa("usuario", u.getUsername(), "nombre", u.getNombreCompleto(), "rol", u.getRol().getNombre(), "permisos", permisos, "demo", Permisos.esVisitante(u));
+        return mapa("usuario", u.getUsername(), "nombre", u.getNombreCompleto(), "rol", u.getRol().getNombre(), "permisos", permisos);
     }
 
     // ------------------------------------------------------------ módulos
@@ -338,7 +295,6 @@ public class WebServer {
 
     private void guardarUsuario(HttpExchange ex, Usuario actor) throws IOException {
         Map<String, Object> b = cuerpo(ex);
-        Permisos.exigir(actor, Modulo.USUARIOS, Json.entero(b, "id") == 0 ? Accion.CREAR : Accion.EDITAR);   // antes de leer cualquier dato
         Rol rol = null;
         for (Rol r : usuarios.roles(actor)) if (r.getIdRol() == Json.entero(b, "rolId")) rol = r;
         Usuario x = new Usuario();
@@ -355,9 +311,7 @@ public class WebServer {
         enviar(ex, 200, mapa("ok", true));
     }
 
-    private Object dashboardJson(DashboardData d, Usuario u) {
-        boolean demo = Permisos.esVisitante(u);
-        UnaryOperator<String> limpio = sinUsuarios(u);
+    private Object dashboardJson(DashboardData d) {
         List<Object> k = new ArrayList<>();
         for (DashboardData.Kpi x : d.kpis()) k.add(mapa("etiqueta", x.etiqueta(), "valor", x.valor(), "nivel", x.nivel()));
         List<Object> barras = new ArrayList<>();
@@ -365,29 +319,24 @@ public class WebServer {
         List<Object> pastel = new ArrayList<>();
         d.pastel().forEach((a, v) -> pastel.add(mapa("etiqueta", a, "valor", v)));
         List<Object> mov = new ArrayList<>();
-        for (Movimiento m : d.movimientos()) mov.add(mapa("fecha", Fmt.fechaHora(m.fecha()), "usuario", demo ? "Personal de farmacia" : m.usuario(), "modulo", m.modulo(), "accion", demo ? "Actividad registrada" : limpio.apply(m.accion())));
+        for (Movimiento m : d.movimientos()) mov.add(mapa("fecha", Fmt.fechaHora(m.fecha()), "usuario", m.usuario(), "modulo", m.modulo(), "accion", m.accion()));
         return mapa("subtitulo", d.subtitulo(), "kpis", k, "tituloBarras", d.tituloBarras(), "barras", barras,
                 "tituloPastel", d.tituloPastel(), "pastel", pastel, "movimientos", mov);
     }
 
     private Object auditoria(Usuario u) {
-        boolean demo = Permisos.esVisitante(u);
-        UnaryOperator<String> limpio = sinUsuarios(u);
         List<Object> act = new ArrayList<>();
         for (LogActividad l : bitacora.actividad(u, 100)) {
-            act.add(mapa("fecha", Fmt.fechaHora(l.getFecha()), "usuario", demo ? "Personal de farmacia" : l.getUsuario().getNombreCompleto(), "modulo", l.getModulo(), "accion", demo ? "Actividad registrada" : limpio.apply(l.getAccion())));
+            act.add(mapa("fecha", Fmt.fechaHora(l.getFecha()), "usuario", l.getUsuario().getNombreCompleto(), "modulo", l.getModulo(), "accion", l.getAccion()));
         }
         List<Object> acc = new ArrayList<>();
         for (BitacoraDAO.Acceso a : bitacora.recientes(u, 100)) {
-            acc.add(mapa("fecha", Fmt.fechaHora(a.fecha()), "usuario", demo ? Ocultar.usuario(a.usuario()) : a.usuario(), "resultado", a.resultado(), "detalle", demo ? "Registro disponible en la demostración" : limpio.apply(nz(a.detalle()))));
+            acc.add(mapa("fecha", Fmt.fechaHora(a.fecha()), "usuario", a.usuario(), "resultado", a.resultado(), "detalle", nz(a.detalle())));
         }
         return mapa("actividad", act, "accesos", acc);
     }
 
     private void reporte(HttpExchange ex, Usuario u) throws IOException {
-        if (Permisos.esVisitante(u) && reportesDemo.computeIfAbsent(token(ex), k -> new AtomicInteger()).incrementAndGet() > MAX_REPORTES_DEMO) {
-            throw new ServicioException("Modo demostración: se alcanzó el límite de " + MAX_REPORTES_DEMO + " reportes por visita.");
-        }
         Map<String, String> q = consulta(ex);
         File tmp = Files.createTempFile("farmjm-reporte", ".pdf").toFile();
         try {
@@ -419,7 +368,6 @@ public class WebServer {
 
     @SuppressWarnings("unchecked")
     private void vender(HttpExchange ex, Usuario u) throws IOException {
-        Permisos.exigir(u, Modulo.POS, Accion.CREAR);   // rechaza antes de leer datos (p. ej. el Visitante del modo demostración)
         Map<String, Object> b = cuerpo(ex);
         Map<Integer, Medicamento> catalogo = new HashMap<>();
         for (Medicamento m : medicamentos.listar(u)) catalogo.put(m.getIdProducto(), m);

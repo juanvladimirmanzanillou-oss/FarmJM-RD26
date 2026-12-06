@@ -4,9 +4,6 @@ import com.unev.farmjm.Estado;
 import com.unev.farmjm.model.Devolucion;
 import com.unev.farmjm.model.Factura;
 import com.unev.farmjm.model.Medicamento;
-import com.unev.farmjm.security.Accion;
-import com.unev.farmjm.security.Modulo;
-import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.service.DevolucionService;
 import com.unev.farmjm.util.Async;
 import javafx.beans.property.SimpleStringProperty;
@@ -42,9 +39,6 @@ public class DevolucionesView extends VBox {
         Button emitir = new Button("Emitir nota de crédito");
         emitir.getStyleClass().add("primary-btn");
         emitir.setOnAction(e -> emitir());
-        boolean puedeCrear = Permisos.puede(Estado.usuario, Modulo.DEVOLUCIONES, Accion.CREAR);
-        emitir.setVisible(puedeCrear);
-        emitir.setManaged(puedeCrear);
 
         javafx.scene.layout.FlowPane form = new javafx.scene.layout.FlowPane(12, 10, campo("FACTURA", txtFactura), campo("MEDICAMENTO", cmbProducto),
                 campo("CANTIDAD", spCantidad), campo("MOTIVO", txtMotivo), new VBox(emitir));

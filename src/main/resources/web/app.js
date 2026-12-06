@@ -3,54 +3,21 @@
 const $ = (s, e = document) => e.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dinero = n => 'RD$ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const COLORES = ['#19C3A0', '#2F80ED', '#F5B544', '#9B8CFF', '#EF5A5A', '#5EE0B0'];
+const COLORES = ['#0F766E', '#14B8A6', '#B45309', '#14233A', '#047857', '#B91C1C'];
 let token = sessionStorage.getItem('fjm_token');
 let yo = null;
 let actual = null;
-let reloj = null;
-
-// ---------------------------------------------------------------- tema claro/oscuro (botón de la luna, como en el escritorio)
-function leerTema() { try { return localStorage.getItem('fjm_tema') || 'oscuro'; } catch (e) { return 'oscuro'; } }
-function aplicarTema(tema) {
-  document.documentElement.dataset.tema = tema;
-  try { localStorage.setItem('fjm_tema', tema); } catch (e) { /* sin almacenamiento */ }
-  const b = $('#tema');
-  if (b) { b.textContent = tema === 'oscuro' ? '☾' : '☀'; b.title = tema === 'oscuro' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'; }
-}
-document.documentElement.dataset.tema = leerTema();
-function estadoBD(ok) {
-  const e = $('#est');
-  if (e) { e.classList.toggle('off', !ok); e.lastElementChild.textContent = ok ? 'MySQL conectado' : 'Sin conexión'; }
-}
-
-// ---------------------------------------------------------------- iconos
-const ICONOS = {
-  dinero: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/>',
-  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
-  pildora: '<path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7z"/><path d="m8.5 8.5 7 7"/>',
-  alerta: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
-  calendario: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  usuarios: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
-  escudo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/>',
-  caja: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
-  refrescar: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'
-};
-const ico = n => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[n] || ICONOS.caja}</svg>`;
-const iconoKpi = et => /venta/i.test(et) ? 'dinero' : /factura/i.test(et) ? 'doc' : /medicament/i.test(et) ? 'pildora' : /stock/i.test(et) ? 'alerta'
-  : /lote|vencer/i.test(et) ? 'calendario' : /usuario|cliente/i.test(et) ? 'usuarios' : /acceso/i.test(et) ? 'escudo' : 'caja';
 
 // ---------------------------------------------------------------- API
 async function api(ruta, { metodo, cuerpo, blob } = {}) {
-  let r;
-  try { r = await fetch('/api' + ruta, {
+  const r = await fetch('/api' + ruta, {
     method: metodo || (cuerpo !== undefined ? 'POST' : 'GET'),
     headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(cuerpo !== undefined ? { 'Content-Type': 'application/json' } : {}) },
     body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined
-  }); } catch (e) { estadoBD(false); throw new Error('Sin conexión con el servidor.'); }
-  if (r.ok && blob) { estadoBD(true); return r.blob(); }
+  });
+  if (r.ok && blob) return r.blob();
   let d = {};
   try { d = await r.json(); } catch (e) { /* sin cuerpo */ }
-  estadoBD(r.ok || !/base de datos|communications|connection|conexi/i.test(d.error || ''));
   if (!r.ok) {
     if (d.sesion) { cerrarLocal(); }
     const err = new Error(d.error || 'Error de conexión con el servidor.');
@@ -77,19 +44,6 @@ function vistaLogin(aviso) {
     catch (e) { $('#e').textContent = e.message; $('#c').value = ''; b.disabled = false; }
   };
   $('#u').focus();
-  // Modo demostración: si el servidor lo permite, se ofrece entrar como visitante (solo lectura).
-  api('/demo').then(d => {
-    if (!d.disponible) return;
-    const p = document.createElement('div');
-    p.innerHTML = '<p class="muted" style="text-align:center;margin:.8rem 0 .4rem">o</p><button type="button" class="btn" id="demo" style="width:100%">Ver el proyecto sin iniciar sesión</button>'
-      + '<p class="muted" style="text-align:center">Modo demostración: solo lectura, sin usuario ni contraseña.</p>';
-    $('#f').appendChild(p);
-    $('#demo').onclick = async () => {
-      $('#demo').disabled = true;
-      try { const r = await api('/demo', { cuerpo: {} }); token = r.token; sessionStorage.setItem('fjm_token', token); yo = r; vistaApp(); }
-      catch (e) { $('#e').textContent = e.message; $('#demo').disabled = false; }
-    };
-  }).catch(() => { /* sin modo demostración */ });
 }
 
 function vistaDosFactores(r) {
@@ -126,84 +80,27 @@ const MODULOS = [
   ['USUARIOS', 'Usuarios y Roles', '🔑', vistaUsuarios], ['AUDITORIA', 'Auditoría & Logs', '🛡', vistaAuditoria]
 ];
 
-const GRUPOS = [['Inicio', ['DASHBOARD']], ['Inventario', ['INVENTARIO']], ['Facturación', ['POS']], ['Operaciones', ['CLIENTES', 'CAJA']],
-  ['Reportes', ['REPORTES']], ['Administración', ['USUARIOS', 'AUDITORIA']]];
-const ATAJOS = [['F2', 'Facturar', 'POS'], ['F4', 'Arqueo', 'CAJA'], ['F8', 'Inventario', 'INVENTARIO']];
-const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
-const iniciales = n => String(n || '?').split(/\s+/).filter(p => /^\p{L}/u.test(p)).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
-const fechaHora = () => new Date().toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' });
-const LOGO = '<svg class="logo-svg" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#DDF7F0"/><g transform="rotate(-45 24 24)"><rect x="10" y="17" width="28" height="14" rx="7" fill="#0F766E"/><path d="M24 17h7a7 7 0 0 1 0 14h-7z" fill="#FFFFFF"/></g><path d="M37 8v8M33 12h8" stroke="#0F766E" stroke-width="3" stroke-linecap="round"/></svg>';
-
 function vistaApp() {
   const lista = MODULOS.filter(m => puede(m[0], 'VER'));
-  const ok = new Set(lista.map(m => m[0]));
-  const grupos = GRUPOS.map(([n, ids]) => [n, ids.filter(i => ok.has(i))]).filter(g => g[1].length);
-  const atajos = ATAJOS.filter(a => ok.has(a[2]));
-  const modulo = id => MODULOS.find(x => x[0] === id);
-  $('#app').innerHTML = `<div class="shell" id="shell">
-    <header class="top"><button class="burger" id="bg" title="Mostrar u ocultar el panel lateral" aria-label="Panel lateral">☰</button>
-      <span class="t" id="tit"></span><span class="pto">•</span><span class="fecha" id="fh">${esc(fechaHora())}</span><span class="sp"></span>
-      <button class="tema" id="tema" aria-label="Cambiar tema"></button>
-      <span class="estado" id="est"><i></i><span>MySQL conectado</span></span>
-      ${yo.demo ? '<span class="chip demo">Modo demostración · solo lectura</span>' : ''}<span class="chip">${esc(yo.rol)}</span>
-      ${atajos.length ? `<span class="atajos">${atajos.map(a => `<span><kbd>${a[0]}</kbd>${a[1]}</span>`).join('')}</span>` : ''}</header>
-    <nav class="menu" aria-label="Principal">${grupos.map(([n, ids]) => `<div class="grupo"><button class="tab" data-ids="${ids.join(',')}">${esc(n)}${ids.length > 1 ? ' <span class="car">▾</span>' : ''}</button>${
-      ids.length > 1 ? `<div class="desplegable" hidden>${ids.map(i => `<button class="sub" data-m="${i}">${modulo(i)[2]} ${esc(modulo(i)[1])}</button>`).join('')}</div>` : ''}</div>`).join('')}</nav>
-    <aside class="side" aria-label="Estado">
-      <div class="marca">${LOGO}<div><b>FarmJM</b><small>Tu salud, siempre cerca</small></div></div>
-      <div class="caja" id="cajaCard"><span class="dot"></span><div><b>Caja</b><small>Consultando...</small></div></div>
-      <div class="usuario"><div class="avatar">${esc(iniciales(yo.nombre))}</div><div><b>${esc(yo.nombre)}</b><small>${esc(yo.rol)}</small></div></div>
-      <button class="salir" id="s" title="Cerrar sesión">⎋ Cerrar sesión</button></aside>
-    <main id="main"></main>
-    <nav class="inferior" aria-label="Módulos">${lista.map(m => `<button class="nav" data-m="${m[0]}" title="${esc(m[1])}"><span class="ico">${m[2]}</span><span class="tx">${esc(m[1])}</span></button>`).join('')}</nav></div>`;
-  const cerrarMenus = () => document.querySelectorAll('.desplegable').forEach(d => { d.hidden = true; });
-  document.querySelectorAll('.tab').forEach(b => b.onclick = ev => {
-    ev.stopPropagation();
-    const ids = b.dataset.ids.split(',');
-    if (ids.length === 1) { cerrarMenus(); ir(ids[0]); return; }
-    const d = b.parentElement.querySelector('.desplegable'), abrir = d.hidden;
-    cerrarMenus(); d.hidden = !abrir;
-  });
-  document.querySelectorAll('.sub, .nav').forEach(b => b.onclick = () => { cerrarMenus(); ir(b.dataset.m); });
-  document.onclick = cerrarMenus;
+  $('#app').innerHTML = `<div class="shell"><header class="top"><span class="t" id="tit"></span><span class="sp"></span>
+    <span class="chip">${esc(yo.rol)}</span><span class="quien muted">${esc(yo.nombre)}</span></header>
+    <nav class="side" aria-label="Principal"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
+    ${lista.map(m => `<button class="nav" data-m="${m[0]}" title="${esc(m[1])}"><span class="ico">${m[2]}</span><span class="tx">${esc(m[1])}</span></button>`).join('')}
+    <div class="pie"><b>${esc(yo.nombre)}</b>${esc(yo.rol)}</div><button class="salir" id="s" title="Cerrar sesión">⎋ <span class="tx">Cerrar sesión</span></button></nav>
+    <main id="main"></main></div>`;
+  document.querySelectorAll('.nav').forEach(b => b.onclick = () => ir(b.dataset.m));
   $('#s').onclick = salir;
-  $('#tema').onclick = () => aplicarTema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
-  aplicarTema(leerTema());
-  $('#bg').onclick = () => { $('#shell').classList.toggle('colapsado'); $('#shell').classList.toggle('abierto'); };
-  clearInterval(reloj);
-  reloj = setInterval(() => { const f = $('#fh'); if (f) f.textContent = fechaHora(); }, 30000);
   ir(lista[0][0]);
-}
-
-/** Tarjeta de estado de la caja (panel lateral). Es informativa: si falla no se muestra error. */
-async function cargarCaja() {
-  const el = $('#cajaCard');
-  if (!el) return;
-  try {
-    const c = await api('/caja');
-    el.className = 'caja ' + (c.abierta ? 'abierta' : 'cerrada');
-    el.innerHTML = `<span class="dot"></span><div><b>${c.id ? (c.abierta ? 'Caja Abierta' : 'Caja Cerrada') : 'Sin caja abierta'}</b><small>${
-      c.id ? 'Monto base: ' + esc(dinero(c.base).replace('.00', '')) : 'Abra una caja para facturar'}</small></div>${c.id ? `<code class="nro">#${esc(c.id)}</code>` : ''}`;
-  } catch (e) { /* solo informativa */ }
 }
 
 async function ir(id) {
   const m = MODULOS.find(x => x[0] === id);
   actual = id;
-  document.querySelectorAll('.nav, .sub').forEach(b => b.classList.toggle('on', b.dataset.m === id));
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.ids.split(',').includes(id)));
+  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.m === id));
   $('#tit').textContent = m[1];
-  $('#shell').classList.remove('abierto');
   $('#main').innerHTML = '<p class="muted">Cargando...</p>';
   try { await m[3]($('#main')); } catch (e) { $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
-  cargarCaja();
 }
-
-// Atajos de teclado, como en la aplicación de escritorio (F2 Facturar, F4 Arqueo, F8 Inventario)
-document.addEventListener('keydown', e => {
-  const a = ATAJOS.find(x => x[0] === e.key);
-  if (a && yo && $('#main') && puede(a[2], 'VER')) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); ir(a[2]); }
-});
 
 // ---------------------------------------------------------------- utilidades de UI
 function modal(titulo, html, guardar) {
@@ -241,21 +138,13 @@ async function vistaDashboard(el) {
   const total = d.pastel.reduce((a, p) => a + p.valor, 0) || 1;
   let acum = 0;
   const gradiente = d.pastel.map((p, i) => { const a = acum; acum += p.valor / total * 100; return `${COLORES[i % 6]} ${a}% ${acum}%`; }).join(',');
-  const alertas = d.kpis.filter(k => k.nivel === 'warn' || k.nivel === 'bad');
-  const nombre = esc(String(yo.nombre || '').split(' ')[0]);
-  el.innerHTML = `<div class="saludo"><div><h1>${saludo()}, ${nombre}</h1><p class="muted">${esc(d.subtitulo)}</p></div>
-    <button class="icono" id="rf" title="Actualizar" aria-label="Actualizar">${ico('refrescar')}</button></div>
-    <h2 class="sec-t">Resumen</h2><p class="muted sub-t">Indicadores del sistema</p>
-    <div class="grid k4">${d.kpis.map(k => `<div class="kpi ${esc(k.nivel)}"><div class="kl">${ico(iconoKpi(k.etiqueta))}<small>${esc(k.etiqueta)}</small></div><b>${esc(k.valor)}</b></div>`).join('')}</div>
-    <div class="grid g2" style="margin-top:1rem"><div class="panel"><h3>${esc(d.tituloBarras)}</h3>${/7/.test(d.tituloBarras) ? '<p class="muted sub-t">Tendencia de los últimos siete días</p>' : ''}
-      <div class="barras">${d.barras.map(b => `<div><span>${b.valor ? Math.round(b.valor).toLocaleString('en-US') : ''}</span><i style="height:${Math.max(1, b.valor / max * 140)}px"></i>${esc(b.etiqueta)}</div>`).join('')}</div></div>
-    <div class="panel"><h3>Alertas y atención</h3><p class="muted sub-t">Indicadores que requieren seguimiento</p>${alertas.length
-      ? alertas.map(a => `<div class="alerta ${esc(a.nivel)}">${ico('alerta')}<div><b>${esc(a.etiqueta)}</b><small>${esc(a.valor)}</small></div></div>`).join('')
-      : '<div class="alerta ok">✓<div><b>Todo en orden</b></div></div>'}</div></div>
-    <div class="grid g2" style="margin-top:1rem"><div class="panel"><h3>${esc(d.tituloPastel)}</h3><div class="pastel"><div class="disco" style="background:conic-gradient(${d.pastel.length ? gradiente : 'var(--borde) 0 100%'})" role="img" aria-label="Gráfico de pastel"></div>
-      <ul class="leyenda">${d.pastel.map((p, i) => `<li><i style="background:${COLORES[i % 6]}"></i>${esc(p.etiqueta)} (${p.valor})</li>`).join('')}</ul></div></div>
-    <div class="panel"><h3>Actividad reciente</h3>${tabla([['Fecha y hora', m => esc(m.fecha), 'sec'], ['Usuario', m => esc(m.usuario), 'sec'], ['Módulo', m => esc(m.modulo)], ['Acción', m => esc(m.accion)]], d.movimientos, 'Sin actividad reciente')}</div></div>`;
-  $('#rf').onclick = () => vistaDashboard(el).catch(e => { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+  el.innerHTML = `<div class="dashboard-brand"><img src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div><h1>Dashboard</h1><p class="muted">${esc(d.subtitulo)}</p>
+    <div class="grid k4" style="margin:.9rem 0">${d.kpis.map(k => `<div class="kpi ${esc(k.nivel)}"><small>${esc(k.etiqueta)}</small><b>${esc(k.valor)}</b></div>`).join('')}</div>
+    <div class="grid g2"><div class="panel"><b>${esc(d.tituloBarras)}</b><div class="barras">${d.barras.map(b =>
+      `<div><span>${b.valor ? Math.round(b.valor).toLocaleString('en-US') : ''}</span><i style="height:${Math.max(1, b.valor / max * 140)}px"></i>${esc(b.etiqueta)}</div>`).join('')}</div></div>
+    <div class="panel"><b>${esc(d.tituloPastel)}</b><div class="pastel"><div class="disco" style="background:conic-gradient(${d.pastel.length ? gradiente : '#E2E8F0 0 100%'})" role="img" aria-label="Gráfico de pastel"></div>
+    <ul class="leyenda">${d.pastel.map((p, i) => `<li><i style="background:${COLORES[i % 6]}"></i>${esc(p.etiqueta)} (${p.valor})</li>`).join('')}</ul></div></div></div>
+    <h2 style="margin:1rem 0 .4rem;font-size:1rem">Actividad reciente</h2>${tabla([['Fecha y hora', m => esc(m.fecha), 'sec'], ['Usuario', m => esc(m.usuario), 'sec'], ['Módulo', m => esc(m.modulo)], ['Acción', m => esc(m.accion)]], d.movimientos, 'Sin actividad reciente')}`;
 }
 
 // ---------------------------------------------------------------- Inventario
@@ -352,7 +241,7 @@ async function vistaUsuarios(el) {
 // ---------------------------------------------------------------- Reportes
 async function vistaReportes(el) {
   const hoy = new Date().toISOString().slice(0, 10), mes = hoy.slice(0, 8) + '01';
-  const contenido = { Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos', Supervisor: 'Ventas de todos los usuarios e inventario crítico', Visitante: 'Ventas de todos los usuarios (con nombres ocultos) e inventario crítico' }[yo.rol] || 'Sus propias ventas';
+  const contenido = { Administrador: 'Ventas de todos los usuarios, inventario crítico y bitácora de accesos', Supervisor: 'Ventas de todos los usuarios e inventario crítico' }[yo.rol] || 'Sus propias ventas';
   el.innerHTML = `<h1>Reportes</h1><p class="muted">Genere un PDF con encabezado (sistema, fecha y usuario) y filtro por fechas.</p>
     <div class="panel" style="max-width:520px;margin-top:.8rem"><label>CONTENIDO SEGÚN SU ROL</label><p>${esc(contenido)}.</p>
     <div class="fila"><div><label for="d1">DESDE</label><input id="d1" type="date" value="${mes}"></div><div><label for="d2">HASTA</label><input id="d2" type="date" value="${hoy}"></div></div>
@@ -401,7 +290,7 @@ async function vistaPos(el) {
   const [meds, cfg] = await Promise.all([api('/medicamentos'), api('/pos')]);
   const carrito = new Map();
   let metodo = 'Efectivo';
-  el.innerHTML = `<h1>Punto de Venta</h1>${yo.demo ? '<p class="muted">Modo demostración: puede explorar el catálogo y armar una orden, pero no procesar facturas.</p>' : cfg.caja.abierta ? '' : '<p class="err">La caja está cerrada. Ábrala en el módulo Caja para poder facturar.</p>'}
+  el.innerHTML = `<h1>Punto de Venta</h1>${cfg.caja.abierta ? '' : '<p class="err">La caja está cerrada. Ábrala en el módulo Caja para poder facturar.</p>'}
     <div class="pos"><div><input id="q" placeholder="Buscar medicamento por nombre, código o principio activo" aria-label="Buscar"><div class="cat" id="cat"></div></div>
     <div class="orden"><h2>Orden de venta</h2><div class="cuerpo"><label for="tc">TIPO DE COMPROBANTE (NCF)</label><select id="tc">${cfg.comprobantes.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
     <div id="lin"></div><label for="ds">DESCUENTO</label><select id="ds"><option value="0">Sin descuento</option>${cfg.descuentos.map(d => `<option value="${d.id}" data-p="${d.porcentaje}">${esc(d.nombre)}</option>`).join('')}</select>

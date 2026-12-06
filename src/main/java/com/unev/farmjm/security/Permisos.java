@@ -19,8 +19,6 @@ public final class Permisos {
     public static final String FARMACEUTICO = "Farmacéutico";
     public static final String CAJERO = "Cajero";
     public static final String ENCARGADO_INVENTARIO = "Encargado de Inventario";
-    /** Rol del modo demostración web y de escritorio: solo lectura, sin usuario ni contraseña. */
-    public static final String VISITANTE = "Visitante";
 
     private static final Map<String, Map<Modulo, Set<Accion>>> MATRIZ = new java.util.LinkedHashMap<>();
 
@@ -73,13 +71,6 @@ public final class Permisos {
         inv.put(Modulo.COMPRAS, EnumSet.of(Accion.VER, Accion.CREAR, Accion.REPORTAR));
         inv.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
         MATRIZ.put(ENCARGADO_INVENTARIO, inv);
-
-        // Visitante (modo demostración): puede VER todos los módulos y generar el reporte PDF, pero no crear, editar
-        // ni eliminar nada. Los datos personales y los nombres de usuario se enmascaran (ver Ocultar).
-        Map<Modulo, Set<Accion>> vis = new EnumMap<>(Modulo.class);
-        for (Modulo m : Modulo.values()) vis.put(m, EnumSet.of(Accion.VER));
-        vis.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
-        MATRIZ.put(VISITANTE, vis);
     }
 
     private Permisos() { }
@@ -102,11 +93,6 @@ public final class Permisos {
             throw new ServicioException("Su rol no tiene permiso para " + a.name().toLowerCase()
                     + " en " + m.titulo() + ".");
         }
-    }
-
-    /** Sesión del modo demostración (no corresponde a una fila de la tabla usuario). */
-    public static boolean esVisitante(Usuario u) {
-        return u != null && u.getRol() != null && VISITANTE.equals(u.getRol().getNombre()) && u.getIdUsuario() == 0;
     }
 
     public static boolean esAdministrador(Usuario u) {

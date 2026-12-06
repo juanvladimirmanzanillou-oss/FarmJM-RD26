@@ -10,7 +10,7 @@ y **autenticación de dos factores (2FA)**. La base de datos está alojada en la
 
 > **Proyecto de Programación II (INF-207-01)** · Universidad Nacional Evangélica (UNEV) · Período R3 2026
 > Docente: Ing. Carlos Artemio Escalante Lorenzo · Tarea No. 4 — Release 2.0
-> Estudiante: Juan Manzanillo
+> Estudiante: Juan Vladimir
 
 | Recurso | Enlace |
 |---|---|
@@ -242,10 +242,7 @@ La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Re
 2. En render.com cree un **Web Service**, elija el repositorio, *Language: Docker* e *Instance Type: Free*.
 3. En *Advanced* ponga **Health Check Path** `/health`.
 4. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`) y `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta. `render.yaml` declara esta variable sin incluir su valor.
-5. Para mostrar **Ver el proyecto sin iniciar sesión** en la web, cambie `FARMJM_MODO_DEMO` a `true` en las variables de entorno y vuelva a desplegar. En Windows, habilite el botón de escritorio desde PowerShell con `$env:FARMJM_MODO_DEMO="true"` y luego ejecute `mvn javafx:run`. La visita es de solo lectura y permite recorrer las vistas de cada aplicación. Use únicamente una base preparada para demostración y sin datos personales ni comerciales reales; desactivar escrituras no vuelve públicos los datos adecuados para una demostración.
-6. Pulse **Deploy**. Al terminar, Render muestra la dirección pública del servicio.
-
-El visitante de demostración aparece como **Juan Manzanillo** y conserva permisos de solo lectura. Para cambiar el nombre de una cuenta Administrador existente sin cambiar su usuario, contraseña o rol, ajuste `nombre` y `apellido` desde **Usuarios y Roles** o ejecute el script seguro `sql/actualizar_nombre_administrador.sql` después de reemplazar el usuario marcador por el username de su cuenta.
+5. Pulse **Deploy**. Al terminar, Render muestra la dirección pública del servicio.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.
 

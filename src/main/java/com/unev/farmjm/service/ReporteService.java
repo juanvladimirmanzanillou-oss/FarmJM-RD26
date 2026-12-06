@@ -55,7 +55,6 @@ public class ReporteService {
         String rol = u.getRol().getNombre();
         if (Permisos.ADMINISTRADOR.equals(rol)) return "Ventas de todos los usuarios, inventario crítico y bitácora de accesos";
         if (Permisos.SUPERVISOR.equals(rol)) return "Ventas de todos los usuarios e inventario crítico";
-        if (Permisos.VISITANTE.equals(rol)) return "Ventas de todos los usuarios (con nombres ocultos) e inventario crítico";
         return "Sus propias ventas";
     }
 
@@ -66,8 +65,7 @@ public class ReporteService {
 
         String rol = actor.getRol().getNombre();
         boolean admin = Permisos.ADMINISTRADOR.equals(rol);
-        boolean demo = Permisos.esVisitante(actor);
-        boolean supervisor = Permisos.SUPERVISOR.equals(rol) || demo;
+        boolean supervisor = Permisos.SUPERVISOR.equals(rol);
         Integer filtro = (admin || supervisor) ? null : actor.getIdUsuario();
 
         try {
@@ -75,12 +73,6 @@ public class ReporteService {
             List<ProductoVentaFila> productos = dao.productosVendidos(desde, hasta, filtro);
             List<InventarioFila> critico = (admin || supervisor) ? dao.inventarioCritico() : List.of();
             List<BitacoraDAO.Acceso> accesos = admin ? bitacora.entre(desde, hasta) : List.of();
-            if (demo) {   // modo demostración: los nombres de usuario reales se cambian por alias ("Usuario 1", ...)
-                java.util.Map<String, String> alias = new java.util.LinkedHashMap<>();
-                java.util.function.Function<String, String> a = s -> alias.computeIfAbsent(s, k -> "Usuario " + (alias.size() + 1));
-                ventas = ventas.stream().map(v -> new VentaFila(v.numero(), v.ncf(), v.fecha(), a.apply(v.usuario()), v.subtotal(), v.descuento(), v.itbis(), v.total(), v.metodo())).toList();
-                productos = productos.stream().map(p -> new ProductoVentaFila(p.codigo(), p.medicamento(), a.apply(p.usuario()), p.unidades(), p.total())).toList();
-            }
 
             Document doc = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
             PdfWriter.getInstance(doc, new FileOutputStream(destino));
@@ -100,7 +92,7 @@ public class ReporteService {
             com.unev.farmjm.util.Log.error("No se pudo escribir el PDF", e);
             throw new ServicioException("No se pudo crear el archivo PDF. Verifique que no esté abierto en otro programa.", e);
         }
-        if (!Permisos.esVisitante(actor)) Auditoria.registrar(actor, "Reportes", "Generó reporte PDF del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
+        Auditoria.registrar(actor, "Reportes", "Generó reporte PDF del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
         return destino;
     }
 
@@ -116,7 +108,7 @@ public class ReporteService {
                     .append(csv(f.usuario())).append(',').append(f.unidades()).append(',').append(String.format(java.util.Locale.US, "%.2f", f.total())).append("\r\n");
             Files.writeString(destino.toPath(), "\uFEFF" + csv, StandardCharsets.UTF_8);
         } catch (SQLException | IOException e) { throw new ServicioException("No se pudo generar el CSV: " + e.getMessage(), e); }
-        if (!Permisos.esVisitante(actor)) Auditoria.registrar(actor, "Reportes", "Exportó CSV de ventas por medicamento del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
+        Auditoria.registrar(actor, "Reportes", "Exportó CSV de ventas por medicamento del " + Fmt.fecha(desde) + " al " + Fmt.fecha(hasta));
         return destino;
     }
 

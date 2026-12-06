@@ -22,9 +22,8 @@ public class LoginView extends StackPane {
     private final PasswordField txtClave = new PasswordField();
     private final Label lblError = Ui.label("", "error-text");
     private final Button btnEntrar = new Button("Iniciar sesión");
-    private static final boolean MODO_DEMO = "true".equalsIgnoreCase(System.getenv("FARMJM_MODO_DEMO"));
 
-    public LoginView(AuthService auth, String aviso, Consumer<Usuario> alValidar, Runnable alDemo) {
+    public LoginView(AuthService auth, String aviso, Consumer<Usuario> alValidar) {
         this.auth = auth;
         getStyleClass().add("login-root");
 
@@ -46,11 +45,6 @@ public class LoginView extends StackPane {
         VBox card = new VBox(12, marca, Ui.label("USUARIO", "field-label"), txtUsuario,
                 Ui.label("CONTRASEÑA", "field-label"), txtClave, lblError, btnEntrar,
                 Ui.label("Acceso protegido con verificación en dos pasos (2FA).", "muted"));
-        if (MODO_DEMO) {
-            Button demo = Ui.boton("Ver el proyecto en modo demostración", "secondary-btn", alDemo);
-            demo.setMaxWidth(Double.MAX_VALUE);
-            card.getChildren().addAll(Ui.label("Solo lectura · datos preparados para demostración", "muted"), demo);
-        }
         card.getStyleClass().add("login-card");
         card.setMaxWidth(400);
         card.setMaxHeight(Region_USE_PREF);

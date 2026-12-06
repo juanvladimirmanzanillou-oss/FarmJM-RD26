@@ -4,9 +4,6 @@ import com.unev.farmjm.Estado;
 import com.unev.farmjm.model.Medicamento;
 import com.unev.farmjm.model.OrdenCompra;
 import com.unev.farmjm.model.Proveedor;
-import com.unev.farmjm.security.Accion;
-import com.unev.farmjm.security.Modulo;
-import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.service.CompraService;
 import com.unev.farmjm.service.MedicamentoService;
 import com.unev.farmjm.util.Async;
@@ -52,9 +49,6 @@ public class ComprasView extends VBox implements Refrescable {
         VBox panel = new VBox(12, Ui.label("Recepción de compra", "chart-title"),
                 Ui.label("La compra, su lote, el inventario y el stock se guardan juntos.", "muted"), form, recibir, estado);
         panel.getStyleClass().add("panel"); panel.setPadding(new Insets(18));
-        boolean puedeCrear = Permisos.puede(Estado.usuario, Modulo.COMPRAS, Accion.CREAR);
-        panel.setVisible(puedeCrear);
-        panel.setManaged(puedeCrear);
         configurarTabla(); VBox.setVgrow(tabla, Priority.ALWAYS);
         getChildren().addAll(Ui.label("Compras y proveedores", "h1"), panel,
                 Ui.label("Compras recibidas recientemente", "chart-title"), tabla);

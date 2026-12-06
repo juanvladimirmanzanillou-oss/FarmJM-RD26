@@ -2,7 +2,6 @@ package com.unev.farmjm.ui;
 
 import com.unev.farmjm.Estado;
 import com.unev.farmjm.dao.DashboardDAO.Movimiento;
-import com.unev.farmjm.security.Permisos;
 import com.unev.farmjm.service.DashboardData;
 import com.unev.farmjm.service.DashboardData.Kpi;
 import com.unev.farmjm.service.DashboardService;
@@ -69,9 +68,9 @@ public class DashboardView extends ScrollPane implements Refrescable {
         TableView<Movimiento> tabla = new TableView<>(movimientos);
         tabla.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         tabla.getColumns().add(col("Fecha y hora", m -> Fmt.fechaHora(m.fecha())));
-        tabla.getColumns().add(col("Usuario", m -> Permisos.esVisitante(Estado.usuario) ? "Personal de farmacia" : m.usuario()));
+        tabla.getColumns().add(col("Usuario", Movimiento::usuario));
         tabla.getColumns().add(col("Módulo", Movimiento::modulo));
-        tabla.getColumns().add(col("Acción", m -> Permisos.esVisitante(Estado.usuario) ? "Actividad registrada" : m.accion()));
+        tabla.getColumns().add(col("Acción", Movimiento::accion));
         tabla.setPrefHeight(285);
         tabla.setMinHeight(240);
         tabla.setPlaceholder(new Label("Sin actividad reciente"));

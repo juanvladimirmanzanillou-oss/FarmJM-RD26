@@ -36,7 +36,11 @@ function vistaLogin(aviso) {
     <label for="c">CONTRASEÑA</label><input id="c" type="password" autocomplete="current-password" required>
     <p class="err" id="e" role="alert">${esc(aviso || '')}</p>
     <button class="btn p" style="width:100%">Iniciar sesión</button>
-    <p class="muted">Acceso protegido con verificación en dos pasos (2FA).</p></form></div>`;
+    <p class="muted">Acceso protegido con verificación en dos pasos (2FA).</p>
+    <div class="login-extras"><button class="btn" type="button" id="demo">Explorar demostración</button>
+      <div class="login-qr"><img src="/qr-web.png" alt="Código QR para abrir FarmJM en el celular"><span>Escanea para abrir FarmJM desde tu celular</span></div>
+    </div></form></div>`;
+  $('#demo').onclick = vistaDemo;
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     const b = $('#f button'); b.disabled = true; $('#e').textContent = '';
@@ -44,6 +48,43 @@ function vistaLogin(aviso) {
     catch (e) { $('#e').textContent = e.message; $('#c').value = ''; b.disabled = false; }
   };
   $('#u').focus();
+}
+
+// La demostración es un recorrido local, de solo lectura y con datos inventados.
+const DEMO_VISTAS = [
+  { id: 'DASHBOARD', titulo: 'Inicio · Dashboard', icono: '🏠', descripcion: 'Resumen de actividad y alertas de ejemplo.', kpis: [['Ventas del mes', 'RD$ 84,250.00'], ['Facturas de hoy', '18'], ['Medicamentos activos', '126'], ['Alertas de inventario', '7']], columnas: ['Indicador', 'Estado'], filas: [['Caja de demostración', 'Abierta · RD$ 5,000.00'], ['Lotes próximos a vencer', '3 productos'], ['Actividad reciente', 'Datos ficticios']] },
+  { id: 'POS', titulo: 'Facturación · Punto de venta', icono: '🛒', descripcion: 'Carrito, descuentos, comprobantes y métodos de pago.', kpis: [['Productos de muestra', '4'], ['Subtotal', 'RD$ 1,250.00'], ['ITBIS de muestra', 'RD$ 0.00'], ['Total', 'RD$ 1,250.00']], columnas: ['Producto', 'Cantidad', 'Precio'], filas: [['Acetaminofén 500 mg', '2', 'RD$ 250.00'], ['Vitamina C 1 g', '1', 'RD$ 450.00'], ['Suero oral', '2', 'RD$ 150.00']] },
+  { id: 'INVENTARIO', titulo: 'Inventario y lotes', icono: '📦', descripcion: 'Catálogo, existencias, trazabilidad y alertas FEFO.', kpis: [['En catálogo', '126'], ['Stock bajo', '7'], ['Vencimiento ≤ 90 días', '3'], ['Lotes activos', '214']], columnas: ['Código', 'Medicamento', 'Lote', 'Existencia', 'Vence'], filas: [['DEMO-001', 'Acetaminofén 500 mg', 'L-DEMO-25', '42', '2027-08-30'], ['DEMO-002', 'Vitamina C 1 g', 'L-DEMO-18', '8', '2027-03-15'], ['DEMO-003', 'Suero oral', 'L-DEMO-11', '25', '2028-01-20']] },
+  { id: 'COMPRAS', titulo: 'Compras y proveedores', icono: '🧾', descripcion: 'Recepción de compras y consulta de proveedores.', kpis: [['Órdenes del mes', '12'], ['Pendientes', '2'], ['Proveedores', '9'], ['Compras de muestra', 'RD$ 38,400.00']], columnas: ['Orden', 'Proveedor', 'Fecha', 'Estado'], filas: [['OC-DEMO-102', 'Distribuidora Ejemplo', '2026-12-02', 'Recibida'], ['OC-DEMO-103', 'Farma Muestra', '2026-12-04', 'Pendiente']] },
+  { id: 'CLIENTES', titulo: 'Clientes', icono: '👥', descripcion: 'Directorio e historial con información ficticia.', kpis: [['Registrados', '243'], ['Frecuentes', '38'], ['Nuevos este mes', '16'], ['Aviso', 'Datos ficticios']], columnas: ['Código', 'Cliente de ejemplo', 'Tipo', 'Estado'], filas: [['CLI-DEMO-01', 'Cliente de muestra A', 'Regular', 'Activo'], ['CLI-DEMO-02', 'Cliente de muestra B', 'Frecuente', 'Activo']] },
+  { id: 'CAJA', titulo: 'Caja · Apertura y arqueo', icono: '🏦', descripcion: 'Fondo inicial, movimientos, arqueo y cierre de turno.', kpis: [['Turno', 'DEMO-3001'], ['Fondo inicial', 'RD$ 5,000.00'], ['Efectivo esperado', 'RD$ 8,450.00'], ['Estado', 'Solo demostración']], columnas: ['Movimiento', 'Método', 'Monto'], filas: [['Venta DEMO-001', 'Efectivo', 'RD$ 1,250.00'], ['Venta DEMO-002', 'Tarjeta', 'RD$ 980.00'], ['Retiro de ejemplo', 'Efectivo', 'RD$ 300.00']] },
+  { id: 'RECETAS', titulo: 'Recetas y controlados', icono: '📄', descripcion: 'Registro demostrativo de recetas y control especial.', kpis: [['Recetas del mes', '32'], ['Pendientes', '2'], ['Controlados', '4'], ['Acceso', 'Solo lectura']], columnas: ['Referencia', 'Medicamento', 'Fecha', 'Estado'], filas: [['RX-DEMO-01', 'Producto de muestra A', '2026-12-01', 'Verificada'], ['RX-DEMO-02', 'Producto de muestra B', '2026-12-04', 'Pendiente']] },
+  { id: 'DEVOLUCIONES', titulo: 'Devoluciones y notas de crédito', icono: '↩', descripcion: 'Consulta de devoluciones asociadas a facturas.', kpis: [['Devoluciones de muestra', '3'], ['Notas de crédito', '3'], ['Monto referencial', 'RD$ 1,100.00'], ['Acciones', 'Deshabilitadas']], columnas: ['Referencia', 'Factura', 'Motivo', 'Monto'], filas: [['NC-DEMO-01', 'F-DEMO-201', 'Producto de ejemplo', 'RD$ 250.00'], ['NC-DEMO-02', 'F-DEMO-198', 'Cambio de muestra', 'RD$ 400.00']] },
+  { id: 'REPORTES', titulo: 'Reportes', icono: '📊', descripcion: 'Ejemplos de informes de ventas e inventario.', kpis: [['Ventas últimos 7 días', 'RD$ 24,850.00'], ['Unidades', '92'], ['Reporte', 'PDF / CSV'], ['Filtro', 'Fechas']], columnas: ['Día de ejemplo', 'Ventas', 'Facturas'], filas: [['Lunes', 'RD$ 3,250.00', '8'], ['Martes', 'RD$ 4,100.00', '11'], ['Miércoles', 'RD$ 2,900.00', '7']] },
+  { id: 'USUARIOS', titulo: 'Usuarios y roles', icono: '🔑', descripcion: 'Perfiles ilustrativos; no son cuentas de acceso.', kpis: [['Roles', '7'], ['Cuentas ficticias', '5'], ['2FA', 'Disponible'], ['Edición', 'Deshabilitada']], columnas: ['Usuario de muestra', 'Rol', 'Acceso'], filas: [['usuario.demo1', 'Supervisor', 'Vista ilustrativa'], ['usuario.demo2', 'Farmacéutico', 'Vista ilustrativa'], ['usuario.demo3', 'Auditor', 'Vista ilustrativa']] },
+  { id: 'AUDITORIA', titulo: 'Auditoría y bitácora', icono: '🛡️', descripcion: 'Ejemplos de eventos para mostrar trazabilidad.', kpis: [['Eventos de ejemplo', '24'], ['Accesos fallidos', '0'], ['Período', 'Últimas 24 h'], ['Datos', 'Ficticios']], columnas: ['Hora', 'Evento de ejemplo', 'Resultado'], filas: [['09:15', 'Apertura de caja DEMO', 'Correcto'], ['10:42', 'Consulta de inventario DEMO', 'Correcto'], ['11:05', 'Generación de reporte DEMO', 'Correcto']] }
+];
+
+function vistaDemo() {
+  token = null; yo = null; sessionStorage.removeItem('fjm_token');
+  $('#app').innerHTML = `<div class="shell demo-shell"><header class="top"><span class="t">FarmJM · Recorrido de demostración</span><span class="sp"></span><span class="chip">Solo lectura</span><button class="btn" id="demo-salir">Volver al acceso</button></header>
+    <nav class="side" aria-label="Módulos de demostración"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
+    ${DEMO_VISTAS.map(m => `<button class="nav demo-nav" data-demo="${esc(m.id)}"><span class="ico">${m.icono}</span><span class="tx">${esc(m.titulo)}</span></button>`).join('')}
+    <div class="pie"><b>Acceso visitante</b>Datos de muestra</div></nav><main id="demo-main"></main></div>`;
+  $('#demo-salir').onclick = () => vistaLogin();
+  document.querySelectorAll('.demo-nav').forEach(b => b.onclick = () => renderDemo(b.dataset.demo));
+  renderDemo('DASHBOARD');
+}
+
+function renderDemo(id) {
+  const m = DEMO_VISTAS.find(x => x.id === id) || DEMO_VISTAS[0];
+  document.querySelectorAll('.demo-nav').forEach(b => b.classList.toggle('on', b.dataset.demo === m.id));
+  $('#demo-main').innerHTML = `<div class="demo-banner"><b>Demostración de solo lectura</b><span>Todos los registros son ficticios. Las operaciones y los cambios están deshabilitados.</span></div>
+    <h1>${m.icono} ${esc(m.titulo)}</h1><p class="muted">${esc(m.descripcion)}</p>
+    <section class="grid k4 demo-kpis">${m.kpis.map(k => `<article class="kpi"><small>${esc(k[0])}</small><b>${esc(k[1])}</b></article>`).join('')}</section>
+    <section class="panel demo-panel"><h2>Vista de ejemplo</h2><div class="tabla demo-table"><table><thead><tr>${m.columnas.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${m.filas.map(f => `<tr>${f.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>
+    <p class="muted demo-note">En la aplicación completa, este módulo incluye las herramientas operativas disponibles según el rol.</p>`;
 }
 
 function vistaDosFactores(r) {

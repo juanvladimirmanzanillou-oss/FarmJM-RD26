@@ -63,6 +63,7 @@ public class AppShell extends BorderPane {
     private final HBox menuSuperior = new HBox(4);
     private final ScrollPane menuSuperiorScroll = new ScrollPane(menuSuperior);
     private final Map<MenuButton, List<RutaMenu>> rutasMenuSuperior = new LinkedHashMap<>();
+    private Button botonInicioMenuSuperior;
     private final HBox atajos = new HBox(10);
     private final Map<String, Button> botonesSubmenu = new LinkedHashMap<>();
     private final Map<String, VBox> submenus = new LinkedHashMap<>();
@@ -524,6 +525,14 @@ public class AppShell extends BorderPane {
         for (GrupoMenu grupo : grupos) {
             List<RutaMenu> permitidas = grupo.rutas().stream().filter(r -> vistas.containsKey(r.vista())).toList();
             if (permitidas.isEmpty()) continue;
+            if ("Inicio".equals(grupo.titulo())) {
+                botonInicioMenuSuperior = new Button("Inicio");
+                botonInicioMenuSuperior.getStyleClass().add("top-menu-button");
+                botonInicioMenuSuperior.setAccessibleText("Inicio, abrir dashboard");
+                botonInicioMenuSuperior.setOnAction(e -> navegarMenuSuperior(new RutaMenu("Inicio", DASHBOARD, "")));
+                menuSuperior.getChildren().add(botonInicioMenuSuperior);
+                continue;
+            }
             MenuButton boton = new MenuButton(grupo.titulo());
             boton.getStyleClass().add("top-menu-button");
             boton.setAccessibleText(grupo.titulo() + ", menú desplegable");
@@ -546,6 +555,10 @@ public class AppShell extends BorderPane {
     }
 
     private void actualizarMenuSuperiorActivo(String vistaActual) {
+        if (botonInicioMenuSuperior != null) {
+            botonInicioMenuSuperior.getStyleClass().remove("top-menu-active");
+            if (DASHBOARD.equals(vistaActual)) botonInicioMenuSuperior.getStyleClass().add("top-menu-active");
+        }
         rutasMenuSuperior.forEach((boton, rutas) -> {
             boton.getStyleClass().remove("top-menu-active");
             if (rutas.stream().anyMatch(r -> r.vista().equals(vistaActual)))

@@ -11,7 +11,7 @@ import com.unev.farmjm.security.Permisos;
 import java.sql.SQLException;
 import java.util.List;
 
-/** Consulta de la bitácora de accesos (Administrador y Supervisor). */
+/** Consulta de la bitácora de accesos autorizada por la matriz de roles. */
 public class BitacoraService {
 
     private final BitacoraDAO dao = new BitacoraDAO();

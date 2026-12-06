@@ -28,6 +28,9 @@ input[type=checkbox]{width:auto} .chk{display:flex;gap:.5rem;align-items:center;
 .secret{font-family:Consolas,monospace;background:var(--fondo);border:1px solid var(--borde);border-radius:.5rem;padding:.5rem .7rem;word-break:break-all}
 .codigo{font:1.6rem Consolas,monospace;text-align:center;letter-spacing:.3rem}
 .link{background:none;border:0;color:var(--primario);text-decoration:underline;cursor:pointer;padding:.4rem 0}
+.login-extras{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:center;border-top:1px solid var(--borde-suave);padding-top:.8rem;margin-top:.8rem}
+.login-qr{display:flex;align-items:center;gap:.55rem;max-width:150px;color:var(--suave);font-size:.72rem;line-height:1.3}
+.card-login .login-qr img{width:76px;height:76px;margin:0;border:1px solid var(--borde-suave);border-radius:.4rem}
 
 /* Estructura */
 .shell{display:grid;grid-template-columns:250px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
@@ -72,6 +75,13 @@ dialog{border:0;border-radius:1rem;padding:0;width:min(480px,94vw);max-height:92
 dialog::backdrop{background:rgba(11,23,41,.55)}
 dialog form{padding:1.3rem;max-height:92vh;overflow:auto}
 .tabs{display:flex;gap:.4rem;margin:.6rem 0}.tabs .btn.on{background:var(--primario);color:#fff;border-color:var(--primario)}
+.demo-banner{display:flex;flex-direction:column;gap:.15rem;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:.7rem;padding:.75rem 1rem;margin-bottom:1rem}
+.demo-banner span,.demo-note{font-size:.88rem}
+.demo-kpis{margin:1rem 0}
+.demo-panel{margin-top:1rem}
+.demo-panel h2{font-size:1rem;margin:.1rem 0 .75rem}
+.demo-table tbody tr{cursor:default}
+.demo-note{margin-top:.8rem}
 
 /* POS */
 .pos{display:grid;grid-template-columns:1fr 360px;gap:1rem;align-items:start}
@@ -98,5 +108,7 @@ dialog form{padding:1.3rem;max-height:92vh;overflow:auto}
   .side{grid-row:3;flex-direction:row;overflow-x:auto;padding:.3rem .4rem;position:sticky;bottom:0}
   .side .marca{display:none}.nav{width:auto;padding:.6rem .8rem}
   main{padding:.8rem}.k4,.g2,.pos{grid-template-columns:1fr}.sec{display:none}
+  .demo-nav{flex:0 0 auto}.demo-nav .tx{display:block!important}.demo-shell .side .pie{display:none}
+  .login-extras{grid-template-columns:1fr}.login-qr{max-width:none;justify-content:center}.card-login .login-qr img{width:64px;height:64px}
 }
 @media (prefers-reduced-motion:no-preference){.btn{transition:background .15s}}

@@ -19,6 +19,10 @@ public final class QrPng {
     private QrPng() { }
 
     public static String dataUri(String texto, int tamano) {
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(png(texto, tamano));
+    }
+
+    public static byte[] png(String texto, int tamano) {
         try {
             BitMatrix m = new QRCodeWriter().encode(texto, BarcodeFormat.QR_CODE, tamano, tamano, Map.of(EncodeHintType.MARGIN, 1));
             BufferedImage img = new BufferedImage(m.getWidth(), m.getHeight(), BufferedImage.TYPE_INT_RGB);
@@ -27,7 +31,7 @@ public final class QrPng {
             }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ImageIO.write(img, "png", out);
-            return "data:image/png;base64," + Base64.getEncoder().encodeToString(out.toByteArray());
+            return out.toByteArray();
         } catch (WriterException | IOException e) {
             throw new IllegalStateException("No se pudo generar el código QR", e);
         }

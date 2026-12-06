@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.InetAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.SecureRandom;
@@ -408,12 +409,35 @@ public class WebServer {
     // ============================================================ archivos estáticos
     private void estatico(HttpExchange ex) throws IOException {
         String p = ex.getRequestURI().getPath();
+        if (p.equals("/qr-web.png")) {
+            if (!"GET".equals(ex.getRequestMethod())) {
+                enviarTexto(ex, 405, "text/plain; charset=utf-8", "Método no permitido");
+                return;
+            }
+            try {
+                enviarBytes(ex, 200, "image/png", QrPng.png(urlPublica(), 240));
+            } catch (IllegalArgumentException e) {
+                Log.error("FARMJM_PUBLIC_URL no es válida", e);
+                enviarTexto(ex, 500, "text/plain; charset=utf-8", "Configure FARMJM_PUBLIC_URL con la dirección HTTPS pública de FarmJM.");
+            }
+            return;
+        }
         if (p.equals("/")) p = "/index.html";
         if (p.contains("..") || p.contains("\\")) { enviarTexto(ex, 400, "text/plain", "Solicitud no válida"); return; }
         try (InputStream in = WebServer.class.getResourceAsStream("/web" + p)) {
             if (in == null) { enviarTexto(ex, 404, "text/plain", "No encontrado"); return; }
             enviarBytes(ex, 200, tipo(p), in.readAllBytes());
         }
+    }
+
+    private String urlPublica() {
+        String valor = System.getenv().getOrDefault("FARMJM_PUBLIC_URL", "https://farmjm-rd26.onrender.com").trim();
+        URI uri = URI.create(valor);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
+                || uri.getQuery() != null || uri.getFragment() != null) {
+            throw new IllegalArgumentException("La dirección debe ser HTTPS y no contener credenciales, consulta ni fragmento.");
+        }
+        return uri.toString();
     }
 
     private static String tipo(String p) {
@@ -473,7 +497,7 @@ public class WebServer {
         h.set("X-Frame-Options", "DENY");
         h.set("Referrer-Policy", "no-referrer");
         h.set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'");
-        if (ex.getRequestURI().getPath().startsWith("/api/")) h.set("Cache-Control", "no-store");
+        if (ex.getRequestURI().getPath().startsWith("/api/") || ex.getRequestURI().getPath().equals("/qr-web.png")) h.set("Cache-Control", "no-store");
         ex.sendResponseHeaders(codigo, datos.length == 0 ? -1 : datos.length);
         if (datos.length > 0) {
             try (OutputStream out = ex.getResponseBody()) {

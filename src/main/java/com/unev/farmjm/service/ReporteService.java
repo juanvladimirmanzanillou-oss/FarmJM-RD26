@@ -55,6 +55,7 @@ public class ReporteService {
         String rol = u.getRol().getNombre();
         if (Permisos.ADMINISTRADOR.equals(rol)) return "Ventas de todos los usuarios, inventario crítico y bitácora de accesos";
         if (Permisos.SUPERVISOR.equals(rol)) return "Ventas de todos los usuarios e inventario crítico";
+        if (Permisos.AUDITOR.equals(rol)) return "Consulta de ventas, inventario crítico y bitácora de accesos";
         if (!Permisos.puede(u, Modulo.POS, Accion.VER) && Permisos.puede(u, Modulo.INVENTARIO, Accion.REPORTAR)) {
             return "Inventario crítico (stock bajo y lotes por vencer)";
         }
@@ -69,15 +70,16 @@ public class ReporteService {
         String rol = actor.getRol().getNombre();
         boolean admin = Permisos.ADMINISTRADOR.equals(rol);
         boolean supervisor = Permisos.SUPERVISOR.equals(rol);
-        boolean incluirVentas = admin || supervisor || Permisos.puede(actor, Modulo.POS, Accion.VER);
-        boolean incluirInventario = admin || supervisor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
-        Integer filtro = (admin || supervisor) ? null : actor.getIdUsuario();
+        boolean auditor = Permisos.AUDITOR.equals(rol);
+        boolean incluirVentas = admin || supervisor || auditor || Permisos.puede(actor, Modulo.POS, Accion.VER);
+        boolean incluirInventario = admin || supervisor || auditor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
+        Integer filtro = (admin || supervisor || auditor) ? null : actor.getIdUsuario();
 
         try {
             List<VentaFila> ventas = incluirVentas ? dao.ventas(desde, hasta, filtro) : List.of();
             List<ProductoVentaFila> productos = incluirVentas ? dao.productosVendidos(desde, hasta, filtro) : List.of();
             List<InventarioFila> critico = incluirInventario ? dao.inventarioCritico() : List.of();
-            List<BitacoraDAO.Acceso> accesos = admin ? bitacora.entre(desde, hasta) : List.of();
+            List<BitacoraDAO.Acceso> accesos = (admin || auditor) ? bitacora.entre(desde, hasta) : List.of();
 
             Document doc = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
             PdfWriter.getInstance(doc, new FileOutputStream(destino));
@@ -87,9 +89,9 @@ public class ReporteService {
                 seccionVentas(doc, ventas, filtro != null);
                 seccionProductos(doc, productos);
             }
-            if (admin || supervisor) seccionPorUsuario(doc, ventas);
+            if (admin || supervisor || auditor) seccionPorUsuario(doc, ventas);
             if (incluirInventario) seccionInventario(doc, critico);
-            if (admin) seccionAccesos(doc, accesos);
+            if (admin || auditor) seccionAccesos(doc, accesos);
             doc.close();
         } catch (SQLException e) {
             throw Errores.bd("generar el reporte", e);
@@ -107,9 +109,10 @@ public class ReporteService {
         String rol = actor.getRol().getNombre();
         boolean admin = Permisos.ADMINISTRADOR.equals(rol);
         boolean supervisor = Permisos.SUPERVISOR.equals(rol);
-        boolean incluirVentas = admin || supervisor || Permisos.puede(actor, Modulo.POS, Accion.VER);
-        boolean incluirInventario = admin || supervisor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
-        Integer filtro = (admin || supervisor) ? null : actor.getIdUsuario();
+        boolean auditor = Permisos.AUDITOR.equals(rol);
+        boolean incluirVentas = admin || supervisor || auditor || Permisos.puede(actor, Modulo.POS, Accion.VER);
+        boolean incluirInventario = admin || supervisor || auditor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
+        Integer filtro = (admin || supervisor || auditor) ? null : actor.getIdUsuario();
         try {
             StringBuilder csv = new StringBuilder();
             if (!incluirVentas && incluirInventario) {

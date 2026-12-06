@@ -286,7 +286,9 @@ INSERT INTO rol (nombre, descripcion) VALUES
  ('Supervisor','Supervisa ventas, inventario, caja y reportes'),
  ('Farmacéutico','Atiende ventas y consulta inventario'),
  ('Cajero','Gestiona ventas, pagos y apertura y cierre de su caja'),
- ('Encargado de Inventario','Gestiona medicamentos, lotes, compras y ajustes de existencias');
+ ('Encargado de Inventario','Gestiona medicamentos, lotes, compras y ajustes de existencias'),
+ ('Auditor','Consulta reportes, indicadores y bitácoras sin modificar operaciones'),
+ ('Auxiliar de Farmacia','Consulta medicamentos, clientes y recetas para apoyo de mostrador');
 -- Usuarios iniciales omitidos en el paquete para proteger credenciales.
 -- Cree la primera cuenta Administrador con: java -cp target/farmjm-2.0.jar com.unev.farmjm.CrearAdmin
 -- (o por variables de entorno FARMJM_ADMIN_USER / FARMJM_ADMIN_PASSWORD).

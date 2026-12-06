@@ -25,7 +25,8 @@ public class DashboardService {
     public DashboardData cargar(Usuario u) {
         Permisos.exigir(u, Modulo.DASHBOARD, Accion.VER);
         String rol = u.getRol().getNombre();
-        boolean propio = !Permisos.ADMINISTRADOR.equals(rol) && !Permisos.SUPERVISOR.equals(rol);
+        boolean propio = !Permisos.ADMINISTRADOR.equals(rol) && !Permisos.SUPERVISOR.equals(rol)
+                && !Permisos.AUDITOR.equals(rol);
         Integer filtro = propio ? u.getIdUsuario() : null;
         try {
             List<Kpi> k = new ArrayList<>();
@@ -49,6 +50,17 @@ public class DashboardService {
                 k.add(new Kpi("Facturas de hoy", String.valueOf(dao.facturasHoy(null)), "normal"));
                 k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
+                k.add(new Kpi("Clientes activos", String.valueOf(dao.clientesActivos()), "normal"));
+            } else if (Permisos.AUDITOR.equals(rol)) {
+                subtitulo = "Vista de auditoría: indicadores generales y trazabilidad";
+                k.add(new Kpi("Ventas del mes", Fmt.dinero(dao.ventasMes(null)), "ok"));
+                k.add(new Kpi("Facturas de hoy", String.valueOf(dao.facturasHoy(null)), "normal"));
+                k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
+                k.add(new Kpi("Lotes por vencer (≤ 90 d)", String.valueOf(vencer), vencer > 0 ? "warn" : "ok"));
+            } else if (Permisos.AUXILIAR_FARMACIA.equals(rol)) {
+                subtitulo = "Vista de consulta: catálogo, clientes y recetas";
+                k.add(new Kpi("Medicamentos activos", String.valueOf(dao.medicamentosActivos()), "normal"));
+                k.add(new Kpi("Stock bajo (≤ 10)", String.valueOf(bajo), bajo > 0 ? "warn" : "ok"));
                 k.add(new Kpi("Clientes activos", String.valueOf(dao.clientesActivos()), "normal"));
             } else if (Permisos.ENCARGADO_INVENTARIO.equals(rol)) {
                 subtitulo = "Vista de inventario: existencias, lotes próximos a vencer y compras";

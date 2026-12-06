@@ -19,6 +19,8 @@ public final class Permisos {
     public static final String FARMACEUTICO = "Farmacéutico";
     public static final String CAJERO = "Cajero";
     public static final String ENCARGADO_INVENTARIO = "Encargado de Inventario";
+    public static final String AUDITOR = "Auditor";
+    public static final String AUXILIAR_FARMACIA = "Auxiliar de Farmacia";
 
     private static final Map<String, Map<Modulo, Set<Accion>>> MATRIZ = new java.util.LinkedHashMap<>();
 
@@ -71,6 +73,20 @@ public final class Permisos {
         inv.put(Modulo.COMPRAS, EnumSet.of(Accion.VER, Accion.CREAR, Accion.REPORTAR));
         inv.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
         MATRIZ.put(ENCARGADO_INVENTARIO, inv);
+
+        // Auditor: consulta informes y trazabilidad sin modificar datos operativos.
+        Map<Modulo, Set<Accion>> auditor = new EnumMap<>(Modulo.class);
+        auditor.put(Modulo.DASHBOARD, EnumSet.of(Accion.VER));
+        auditor.put(Modulo.REPORTES, EnumSet.of(Accion.VER, Accion.REPORTAR));
+        auditor.put(Modulo.AUDITORIA, EnumSet.of(Accion.VER));
+        MATRIZ.put(AUDITOR, auditor);
+
+        // Auxiliar: apoyo de mostrador con consulta de catálogo, clientes y recetas.
+        Map<Modulo, Set<Accion>> auxiliar = new EnumMap<>(Modulo.class);
+        auxiliar.put(Modulo.INVENTARIO, EnumSet.of(Accion.VER));
+        auxiliar.put(Modulo.CLIENTES, EnumSet.of(Accion.VER));
+        auxiliar.put(Modulo.RECETAS, EnumSet.of(Accion.VER));
+        MATRIZ.put(AUXILIAR_FARMACIA, auxiliar);
     }
 
     private Permisos() { }

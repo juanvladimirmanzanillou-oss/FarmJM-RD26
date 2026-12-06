@@ -50,7 +50,7 @@ y **autenticación de dos factores (2FA)**. La base de datos está alojada en la
 | 1 | Análisis previo: diagnóstico de la v1.0, plan de mejoras, modelo E-R, matriz de roles y wireframes (ver el PDF de documentación). |
 | 2 | **Paleta de colores** definida una sola vez como variables en `.root` de `farmjm.css`; contraste WCAG AA verificado; sin `setStyle()`. |
 | 3 | **Modales** (`Stage` con `APPLICATION_MODAL` e `initOwner`) para crear y editar medicamentos, clientes y usuarios; confirmación al eliminar; los errores se muestran dentro del modal y la tabla se actualiza sin reiniciar. |
-| 4 | Roles de Administrador, Supervisor, Farmacéutico, Cajero y Encargado de Inventario; contraseñas con BCrypt y permisos comprobados en la vista **y** en servicios. |
+| 4 | Siete roles: Administrador, Supervisor, Farmacéutico, Cajero, Encargado de Inventario, Auditor y Auxiliar de Farmacia; permisos comprobados en la vista **y** en servicios. |
 | 5 | **Login con 2FA**: usuario y contraseña, y luego código TOTP de 6 dígitos (Google o Microsoft Authenticator) con código QR. Las semillas 2FA se protegen con AES-256-GCM. Máximo 3 intentos, bloqueo temporal de 5 minutos y **bitácora** de inicios de sesión exitosos y fallidos. |
 | 6 | **Dashboard** con indicadores (KPI), dos gráficos y actividad reciente calculados con consultas a MySQL en segundo plano (`Task`); el contenido cambia según el rol. |
 | 7 | **Escritorio, tableta y teléfono**: el diseño escucha `scene.widthProperty()` y reorganiza menú, tarjetas y tablas. |
@@ -58,6 +58,8 @@ y **autenticación de dos factores (2FA)**. La base de datos está alojada en la
 | 9 | **Base de datos en la nube** (MySQL administrado), ejecutable `.jar` y usuario de prueba por rol. |
 
 El inventario permite combinar filtros por medicamento, principio activo, categoría, lote y rango de vencimiento. Los ajustes registran entradas con un lote nuevo y salidas sobre lotes FEFO; cada movimiento actualiza existencias en una transacción y queda auditado. El login usa el logo de cruz botánica y el inicio usa el logo de cápsula; ambas marcas aparecen en escritorio y web junto al lema.
+
+La web incluye una demostración pública de solo lectura con datos ficticios para recorrer los módulos sin iniciar sesión. El inicio de sesión también presenta un QR que abre la dirección web pública configurada.
 
 Además: las ventas, los pagos, el descuento de stock, las cajas, las devoluciones y el número de NCF se **guardan en MySQL** (en la v1.0 solo existían en memoria).
 
@@ -108,6 +110,7 @@ El proyecto incluye dos scripts en la carpeta `sql/`:
 | `sql/farmjm.sql` | **Local.** Crea la base `farmjm`, las tablas, los roles y datos de ejemplo; configura un usuario MySQL de aplicación con privilegios limitados. |
 | `sql/farmjm_nube.sql` | **Nube.** Igual, pero sin `CREATE DATABASE` ni `CREATE USER` (en un servicio administrado la base y el usuario ya existen). Borra y recrea las tablas, por lo que puede repetirse. |
 | `sql/migracion_roles_farmacia.sql` | Agrega Cajero y Encargado de Inventario en una instalación existente sin borrar datos. |
+| `sql/migracion_roles_adicionales.sql` | Agrega Auditor y Auxiliar de Farmacia sin borrar datos. |
 | `sql/rotar_usuario_local.sql` | Cambia la contraseña del usuario MySQL local sin borrar la base. Reemplace el marcador antes de ejecutarlo. |
 
 **Base local**
@@ -193,19 +196,19 @@ El administrador puede **restablecer el 2FA** de cualquier usuario en *Usuarios 
 
 V = ver, C = crear, E = editar, D = eliminar, R = reportar. Se valida en la interfaz (menú y botones) y en la capa de servicio.
 
-| Módulo | Administrador | Supervisor | Farmacéutico | Cajero | Encargado de Inventario |
-|---|---|---|---|---|---|
-| Dashboard | V C E D R | V | V | V | V |
-| Compras | V C E D R | V C R | — | — | V C R |
-| Punto de Venta (POS) | V C E D R | V C | V C | V C | — |
-| Inventario & Lotes | V C E D R | V C E R | V | V | V C E R |
-| Clientes | V C E D R | V C E | V C E | V C E | — |
-| Arqueo & Cierre de Caja | V C E D R | V C E | V C E | V C E | — |
-| Recetas / Controlados | V C E D R | V C | V | — | — |
-| Devoluciones (NC) | V C E D R | V C | V C | — | — |
-| Reportes | V C E D R | V R | V R | V R | V R |
-| Usuarios y Roles | V C E D R | — | — | — | — |
-| Auditoría & Logs | V C E D R | V | — | — | — |
+| Módulo | Administrador | Supervisor | Farmacéutico | Cajero | Encargado de Inventario | Auditor | Auxiliar de Farmacia |
+|---|---|---|---|---|---|---|---|
+| Dashboard | V C E D R | V | V | V | V | V | — |
+| Compras | V C E D R | V C R | — | — | V C R | — | — |
+| Punto de Venta (POS) | V C E D R | V C | V C | V C | — | — | — |
+| Inventario & Lotes | V C E D R | V C E R | V | V | V C E R | — | V |
+| Clientes | V C E D R | V C E | V C E | V C E | — | — | V |
+| Arqueo & Cierre de Caja | V C E D R | V C E | V C E | V C E | — | — | — |
+| Recetas / Controlados | V C E D R | V C | V | — | — | — | V |
+| Devoluciones (NC) | V C E D R | V C | V C | — | — | — | — |
+| Reportes | V C E D R | V R | V R | V R | V R | V R | — |
+| Usuarios y Roles | V C E D R | — | — | — | — | — | — |
+| Auditoría & Logs | V C E D R | V | — | — | — | V | — |
 
 **Reporte PDF por rol** (con encabezado: nombre del sistema, fecha, usuario y rol; filtro por rango de fechas)
 - Farmacéutico: solo sus ventas.
@@ -235,13 +238,13 @@ En la aplicación de escritorio los atajos para tomar las capturas de evidencia 
 
 ## 12. Versión web y despliegue
 
-La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos.
+La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos. El botón **Explorar demostración** abre una vista de solo lectura, basada únicamente en datos de muestra del navegador. No crea sesión y no lee registros de MySQL. El QR de acceso abre `FARMJM_PUBLIC_URL`.
 
 **Despliegue en Render (plan gratuito) con la base en la nube**
 1. Suba el repositorio a GitHub (el `Dockerfile` y `render.yaml` están en la raíz).
 2. En render.com cree un **Web Service**, elija el repositorio, *Language: Docker* e *Instance Type: Free*.
 3. En *Advanced* ponga **Health Check Path** `/health`.
-4. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`) y `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta. `render.yaml` declara esta variable sin incluir su valor.
+4. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`), `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta y `FARMJM_PUBLIC_URL` con la URL HTTPS pública del servicio. `render.yaml` declara estos valores sin incluir secretos.
 5. Pulse **Deploy**. Al terminar, Render muestra la dirección pública del servicio.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.

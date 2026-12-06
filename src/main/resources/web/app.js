@@ -8,6 +8,37 @@ let token = sessionStorage.getItem('fjm_token');
 let yo = null;
 let actual = null;
 let appClockTimer = null;
+let mediaTemaSistema = null;
+let listenerTemaSistema = null;
+
+function preferenciaTema() {
+  try {
+    const guardada = localStorage.getItem('farmjm_theme');
+    return ['light', 'dark'].includes(guardada) ? guardada : 'system';
+  } catch (e) { return 'system'; }
+}
+
+function temaDelSistema() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function aplicarTema(preferencia = preferenciaTema()) {
+  const shell = $('#app .app-shell');
+  if (!shell) return;
+  const tema = preferencia === 'system' ? temaDelSistema() : preferencia;
+  shell.dataset.theme = tema;
+  shell.dataset.themePreference = preferencia;
+  const boton = $('#theme-toggle');
+  if (boton) {
+    boton.title = preferencia === 'system' ? `Tema automático del sistema (${tema === 'dark' ? 'oscuro' : 'claro'})` : `Tema ${tema === 'dark' ? 'oscuro' : 'claro'}`;
+    boton.setAttribute('aria-label', boton.title + '. Abrir opciones de tema');
+  }
+  document.querySelectorAll('[data-theme-choice]').forEach(opcion => {
+    const activa = opcion.dataset.themeChoice === preferencia;
+    opcion.classList.toggle('selected', activa);
+    opcion.setAttribute('aria-checked', String(activa));
+  });
+}
 
 // ---------------------------------------------------------------- API
 async function api(ruta, { metodo, cuerpo, blob } = {}) {
@@ -154,6 +185,12 @@ function vistaApp() {
     <button class="menu-toggle" id="nav-toggle" type="button" aria-label="Contraer menú" title="Contraer menú">☰</button>
     <span class="t" id="tit">Dashboard</span><span class="top-dot">•</span><time class="top-time" id="clock"></time><span class="sp"></span>
     <span class="db-status checking" id="db-status"><i></i> Verificando MySQL</span><span class="chip">${esc(yo.rol)}</span>
+    <div class="theme-control"><button class="theme-toggle" id="theme-toggle" type="button" aria-haspopup="menu" aria-expanded="false" title="Opciones de tema"><span class="theme-sun" aria-hidden="true">☀</span><span class="theme-moon" aria-hidden="true">☾</span></button>
+      <div class="theme-menu" id="theme-menu" role="menu" hidden>
+        <button type="button" role="menuitemradio" data-theme-choice="system">Automático del sistema</button>
+        <button type="button" role="menuitemradio" data-theme-choice="light">☀　Modo claro</button>
+        <button type="button" role="menuitemradio" data-theme-choice="dark">☾　Modo oscuro</button>
+      </div></div>
     <div class="dash-shortcuts">${atajos.map(([id, tecla, nombre]) => `<button class="shortcut" type="button" data-go="${id}"><kbd>${tecla}</kbd> ${nombre}</button>`).join('')}</div>
   </header>
   <nav class="module-nav" aria-label="Módulos principales">${nav}</nav>
@@ -185,6 +222,37 @@ function vistaApp() {
       menu.style.top = top + 'px';
     }
   });
+  const selectorTema = $('#theme-toggle');
+  const menuTema = $('#theme-menu');
+  selectorTema.onclick = () => {
+    const abrir = menuTema.hidden;
+    document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+    menuTema.hidden = !abrir;
+    selectorTema.setAttribute('aria-expanded', String(abrir));
+    if (abrir) {
+      const rect = selectorTema.getBoundingClientRect();
+      const ancho = menuTema.offsetWidth || 210;
+      const alto = menuTema.offsetHeight || 130;
+      menuTema.style.left = Math.max(8, Math.min(rect.right - ancho, window.innerWidth - ancho - 8)) + 'px';
+      menuTema.style.top = rect.bottom + alto <= window.innerHeight - 8 ? rect.bottom + 4 + 'px' : Math.max(8, rect.top - alto - 4) + 'px';
+    }
+  };
+  document.querySelectorAll('[data-theme-choice]').forEach(b => b.onclick = () => {
+    const opcion = b.dataset.themeChoice;
+    try { localStorage.setItem('farmjm_theme', opcion); } catch (e) { /* mantener tema en esta sesión */ }
+    aplicarTema(opcion);
+    menuTema.hidden = true;
+    selectorTema.setAttribute('aria-expanded', 'false');
+  });
+  if (mediaTemaSistema && listenerTemaSistema) {
+    if (mediaTemaSistema.removeEventListener) mediaTemaSistema.removeEventListener('change', listenerTemaSistema);
+    else if (mediaTemaSistema.removeListener) mediaTemaSistema.removeListener(listenerTemaSistema);
+  }
+  mediaTemaSistema = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  listenerTemaSistema = () => { if (preferenciaTema() === 'system') aplicarTema('system'); };
+  if (mediaTemaSistema && mediaTemaSistema.addEventListener) mediaTemaSistema.addEventListener('change', listenerTemaSistema);
+  else if (mediaTemaSistema && mediaTemaSistema.addListener) mediaTemaSistema.addListener(listenerTemaSistema);
+  aplicarTema(preferenciaTema());
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => ir(b.dataset.go));
   document.querySelectorAll('.shortcut').forEach(b => b.onclick = () => ir(b.dataset.go));
   $('#nav-toggle').onclick = () => {
@@ -198,6 +266,8 @@ function vistaApp() {
   document.onkeydown = ev => {
     if (ev.key === 'Escape') {
       document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+      $('#theme-menu').hidden = true;
+      $('#theme-toggle').setAttribute('aria-expanded', 'false');
       return;
     }
     if (ev.target && ev.target.matches('input, textarea, select, [contenteditable="true"]')) return;
@@ -207,6 +277,10 @@ function vistaApp() {
   document.onpointerdown = ev => {
     if (ev.target instanceof Element && !ev.target.closest('.nav-dropdown')) {
       document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+    }
+    if (ev.target instanceof Element && !ev.target.closest('.theme-control')) {
+      $('#theme-menu').hidden = true;
+      $('#theme-toggle').setAttribute('aria-expanded', 'false');
     }
   };
   $('#s').onclick = salir;

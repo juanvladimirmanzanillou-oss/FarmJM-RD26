@@ -52,7 +52,7 @@ y **autenticación de dos factores (2FA)**. La base de datos está alojada en la
 | 3 | **Modales** (`Stage` con `APPLICATION_MODAL` e `initOwner`) para crear y editar medicamentos, clientes y usuarios; confirmación al eliminar; los errores se muestran dentro del modal y la tabla se actualiza sin reiniciar. |
 | 4 | Siete roles: Administrador, Supervisor, Farmacéutico, Cajero, Encargado de Inventario, Auditor y Auxiliar de Farmacia; permisos comprobados en la vista **y** en servicios. |
 | 5 | **Login con 2FA**: usuario y contraseña, y luego código TOTP de 6 dígitos (Google o Microsoft Authenticator) con código QR. Las semillas 2FA se protegen con AES-256-GCM. Máximo 3 intentos, bloqueo temporal de 5 minutos y **bitácora** de inicios de sesión exitosos y fallidos. |
-| 6 | **Dashboard** con indicadores por rol, tendencia de ventas de siete días, alertas de atención y actividad reciente. |
+| 6 | **Dashboard** con indicadores por rol, tendencia de ventas de siete días, alertas de atención y actividad reciente. La web permite tema claro, oscuro o automático según el sistema. |
 | 7 | **Escritorio, tableta y teléfono**: el diseño escucha `scene.widthProperty()` y reorganiza menú, tarjetas y tablas. |
 | 8 | **Conexión a la base de datos** con el patrón `ConexionBD → DAO → Servicio → Vista`, `PreparedStatement`, `try-with-resources`, HikariCP, `config.properties` externo y registro de errores en un archivo de log. |
 | 9 | **Base de datos en la nube** (MySQL administrado), ejecutable `.jar` y usuario de prueba por rol. |
@@ -240,7 +240,7 @@ En la aplicación de escritorio los atajos para tomar las capturas de evidencia 
 
 ## 12. Versión web y despliegue
 
-La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos. El botón **Explorar demostración** abre una vista de solo lectura, basada únicamente en datos de muestra del navegador. No crea sesión y no lee registros de MySQL. El QR de acceso abre `FARMJM_PUBLIC_URL`.
+La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Reportes PDF, Usuarios y Roles y Auditoría, con los mismos roles, el mismo 2FA y la misma base de datos. El tema permite elegir **Automático del sistema**, **Claro** u **Oscuro**; la preferencia se guarda en el navegador. El botón **Explorar demostración** abre una vista de solo lectura, basada únicamente en datos de muestra del navegador. No crea sesión y no lee registros de MySQL. El QR de acceso abre `FARMJM_PUBLIC_URL`.
 
 **Despliegue en Render (plan gratuito) con la base en la nube**
 1. Suba el repositorio a GitHub (el `Dockerfile` y `render.yaml` están en la raíz).

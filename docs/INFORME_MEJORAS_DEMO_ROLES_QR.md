@@ -15,6 +15,12 @@
 - Los menús desplegables ahora se colocan como capas flotantes calculadas desde el botón, fuera del área con desplazamiento horizontal que antes los recortaba. Se pueden cerrar con Escape o al hacer clic fuera.
 - Verificación permitida: sintaxis de JavaScript y revisión estática del SQL y del flujo de descarga. No se probaron consultas contra la base de Render, no se desplegó ni se ejecutó una prueba de PDF porque no se dispone del entorno productivo ni de los logs detallados.
 
+## Tema claro, oscuro y automático en la web
+
+- Se añadió un selector de tema al encabezado de la versión web con opciones **Automático del sistema**, **Modo claro** y **Modo oscuro**.
+- El primer ingreso sigue `prefers-color-scheme`; las elecciones manuales se guardan en `localStorage`. Si se selecciona automático, el cambio de tema del sistema se aplica en tiempo real.
+- Los colores cubren el panel, navegación, formularios, tablas, gráficos, alertas, caja y menús para mantener contraste en ambos temas.
+
 ## Hallazgos y cambios
 
 - Se encontró que `config.example.properties` contenía credenciales reales. Se reemplazaron por valores locales ficticios; las credenciales expuestas deben rotarse en el proveedor de base de datos.

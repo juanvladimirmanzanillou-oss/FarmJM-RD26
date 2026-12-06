@@ -251,6 +251,7 @@ La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Re
    Si los logs muestran que la clave 2FA debe contener exactamente 32 bytes, el valor de `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` está vacío, truncado o no es Base64 URL-safe válido. Pegue solo la cadena generada, sin nombre de propiedad ni comillas. Use la misma clave que cifra los secretos TOTP guardados en esa base; cambiarla puede impedir descifrarlos.
 6. Guarde los cambios, cree un commit y súbalo a la rama conectada al servicio. Si Render tiene Auto-Deploy activo, iniciará el despliegue al recibir ese commit; de lo contrario, pulse **Deploy latest commit**.
 7. Al terminar, abra la URL de Render y verifique el Dashboard y los perfiles desde *Usuarios y Roles*.
+   Si el PDF falla, la aplicación identifica ahora la etapa de consulta en el mensaje y en los logs de Render (ventas, productos, inventario o bitácora). Revise el registro del mismo minuto del intento.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.
 

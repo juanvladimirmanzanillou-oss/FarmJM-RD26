@@ -75,12 +75,17 @@ public class ReporteService {
         boolean incluirInventario = admin || supervisor || auditor || Permisos.puede(actor, Modulo.INVENTARIO, Accion.REPORTAR);
         Integer filtro = (admin || supervisor || auditor) ? null : actor.getIdUsuario();
 
+        String etapa = "ventas";
         try {
             List<VentaFila> ventas = incluirVentas ? dao.ventas(desde, hasta, filtro) : List.of();
+            etapa = "productos vendidos";
             List<ProductoVentaFila> productos = incluirVentas ? dao.productosVendidos(desde, hasta, filtro) : List.of();
+            etapa = "inventario crítico";
             List<InventarioFila> critico = incluirInventario ? dao.inventarioCritico() : List.of();
+            etapa = "bitácora de accesos";
             List<BitacoraDAO.Acceso> accesos = (admin || auditor) ? bitacora.entre(desde, hasta) : List.of();
 
+            etapa = "construcción del PDF";
             Document doc = new Document(PageSize.A4.rotate(), 36, 36, 36, 36);
             PdfWriter.getInstance(doc, new FileOutputStream(destino));
             doc.open();
@@ -94,7 +99,7 @@ public class ReporteService {
             if (admin || auditor) seccionAccesos(doc, accesos);
             doc.close();
         } catch (SQLException e) {
-            throw Errores.bd("generar el reporte", e);
+            throw Errores.bd("generar el reporte: " + etapa, e);
         } catch (DocumentException | IOException e) {
             com.unev.farmjm.util.Log.error("No se pudo escribir el PDF", e);
             throw new ServicioException("No se pudo crear el archivo PDF. Verifique que no esté abierto en otro programa.", e);

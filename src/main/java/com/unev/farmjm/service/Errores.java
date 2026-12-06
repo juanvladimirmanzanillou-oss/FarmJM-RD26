@@ -16,6 +16,9 @@ final class Errores {
         if (e.getSQLState() != null && e.getSQLState().startsWith("23")) {
             return new ServicioException("Ese dato ya existe o está en uso por otro registro.", e);
         }
+        if (e.getSQLState() != null && e.getSQLState().startsWith("42")) {
+            return new ServicioException("La base de datos no coincide con la estructura requerida para esta operación. Revise las tablas y columnas de la versión actual.", e);
+        }
         boolean conexion = (e.getSQLState() != null && e.getSQLState().startsWith("08"))
                 || msg.contains("No se pudo conectar") || msg.contains("config.properties")
                 || msg.toLowerCase().contains("communications link") || msg.toLowerCase().contains("timeout");

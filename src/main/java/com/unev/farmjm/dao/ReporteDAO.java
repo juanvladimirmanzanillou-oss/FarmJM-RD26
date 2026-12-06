@@ -60,8 +60,14 @@ public class ReporteDAO {
     public List<InventarioFila> inventarioCritico() throws SQLException {
         String sql = "SELECT p.codigo, p.nombre, p.stock, l.codigo_lote, l.fecha_vencimiento FROM producto p " +
                 "JOIN medicamento m ON m.id_producto = p.id_producto " +
-                "LEFT JOIN lote l ON l.id_producto = p.id_producto AND l.id_lote = " +
-                "  (SELECT l2.id_lote FROM lote l2 WHERE l2.id_producto = p.id_producto ORDER BY l2.fecha_vencimiento, l2.id_lote LIMIT 1) " +
+                "LEFT JOIN (" +
+                "  SELECT l1.id_producto, l1.id_lote, l1.codigo_lote, l1.fecha_vencimiento " +
+                "  FROM lote l1 " +
+                "  JOIN (SELECT id_producto, MIN(fecha_vencimiento) AS fecha_min FROM lote GROUP BY id_producto) fmin " +
+                "    ON fmin.id_producto = l1.id_producto AND fmin.fecha_min = l1.fecha_vencimiento " +
+                "  JOIN (SELECT id_producto, fecha_vencimiento, MIN(id_lote) AS lote_min FROM lote GROUP BY id_producto, fecha_vencimiento) lmin " +
+                "    ON lmin.id_producto = l1.id_producto AND lmin.fecha_vencimiento = l1.fecha_vencimiento AND lmin.lote_min = l1.id_lote " +
+                ") l ON l.id_producto = p.id_producto " +
                 "WHERE p.activo = 1 AND (p.stock <= 10 OR l.fecha_vencimiento <= DATE_ADD(CURDATE(), INTERVAL 90 DAY)) " +
                 "ORDER BY l.fecha_vencimiento, p.nombre";
         List<InventarioFila> l = new ArrayList<>();

@@ -33,6 +33,7 @@ const puede = (mod, acc) => !!(yo && yo.permisos[mod] && yo.permisos[mod].includ
 function vistaLogin(aviso) {
   if (appClockTimer) { window.clearInterval(appClockTimer); appClockTimer = null; }
   document.onkeydown = null;
+  document.onpointerdown = null;
   $('#app').innerHTML = `<div class="login"><form class="card-login" id="f">
     <img class="logo-full" src="/brand-login-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"><p class="muted">Sistema Integral de Farmacia · versión web</p>
     <label for="u">USUARIO</label><input id="u" autocomplete="username" required>
@@ -71,6 +72,7 @@ const DEMO_VISTAS = [
 function vistaDemo() {
   if (appClockTimer) { window.clearInterval(appClockTimer); appClockTimer = null; }
   document.onkeydown = null;
+  document.onpointerdown = null;
   token = null; yo = null; sessionStorage.removeItem('fjm_token');
   $('#app').innerHTML = `<div class="shell demo-shell"><header class="top"><span class="t">FarmJM · Recorrido de demostración</span><span class="sp"></span><span class="chip">Solo lectura</span><button class="btn" id="demo-salir">Volver al acceso</button></header>
     <nav class="side" aria-label="Módulos de demostración"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
@@ -172,6 +174,16 @@ function vistaApp() {
     document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
     menu.hidden = !abrir;
     b.setAttribute('aria-expanded', String(abrir));
+    if (abrir) {
+      const rect = b.getBoundingClientRect();
+      const ancho = menu.offsetWidth || 220;
+      const alto = menu.offsetHeight || 120;
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - ancho - 8));
+      const below = rect.bottom + 4;
+      const top = below + alto <= window.innerHeight - 8 ? below : Math.max(8, rect.top - alto - 4);
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+    }
   });
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => ir(b.dataset.go));
   document.querySelectorAll('.shortcut').forEach(b => b.onclick = () => ir(b.dataset.go));
@@ -184,9 +196,18 @@ function vistaApp() {
   if (appClockTimer) window.clearInterval(appClockTimer);
   appClockTimer = window.setInterval(actualizarHora, 60000);
   document.onkeydown = ev => {
+    if (ev.key === 'Escape') {
+      document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+      return;
+    }
     if (ev.target && ev.target.matches('input, textarea, select, [contenteditable="true"]')) return;
     const destino = { F2: 'POS', F4: 'CAJA', F8: 'INVENTARIO' }[ev.key];
     if (destino && lista.some(m => m[0] === destino)) { ev.preventDefault(); ir(destino); }
+  };
+  document.onpointerdown = ev => {
+    if (ev.target instanceof Element && !ev.target.closest('.nav-dropdown')) {
+      document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+    }
   };
   $('#s').onclick = salir;
   api('/caja').then(c => {
@@ -213,7 +234,8 @@ async function ir(id) {
   document.querySelectorAll('.nav-dropdown').forEach(g => {
     const activa = !!g.querySelector(`.nav[data-m="${id}"]`);
     g.classList.toggle('group-active', activa);
-    if (activa) { g.querySelector('.nav-menu').hidden = false; g.querySelector('.nav-group').setAttribute('aria-expanded', 'true'); }
+    g.querySelector('.nav-menu').hidden = true;
+    g.querySelector('.nav-group').setAttribute('aria-expanded', 'false');
   });
   $('#tit').textContent = id === 'DASHBOARD' ? 'Dashboard' : m[1];
   $('#main').innerHTML = '<p class="muted">Cargando...</p>';

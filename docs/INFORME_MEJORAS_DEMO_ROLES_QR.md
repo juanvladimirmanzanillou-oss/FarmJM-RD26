@@ -7,6 +7,14 @@
 - Para que los roles aparezcan en producción, se debe ejecutar esa migración sobre el esquema que usa Render. Guardar y subir el commit a la rama conectada activa el despliegue automático si Auto-Deploy está habilitado.
 - La actualización visual del Dashboard es de solo presentación y reutiliza la respuesta existente de `/api/dashboard`; la indicación de conexión se actualiza con una consulta real a `/api/caja`.
 
+## Reparación de menú y reporte PDF en Render
+
+- La captura del reporte mostraba el mensaje de `Errores.bd`, que indica un fallo SQL durante la generación. La imagen no incluye el detalle SQL de Render, así que no permite identificar qué consulta falló con certeza.
+- El listado del inventario crítico fue reescrito sin la subconsulta correlacionada con `ORDER BY ... LIMIT 1`, usando joins sobre fechas e identificadores mínimos para escoger el lote más próximo.
+- El reporte ahora registra y devuelve la etapa donde se detuvo (ventas, productos vendidos, inventario crítico, bitácora o construcción del PDF). Si el problema persiste tras desplegar, los logs de Render señalan la consulta exacta sin exponer datos del reporte en la pantalla.
+- Los menús desplegables ahora se colocan como capas flotantes calculadas desde el botón, fuera del área con desplazamiento horizontal que antes los recortaba. Se pueden cerrar con Escape o al hacer clic fuera.
+- Verificación permitida: sintaxis de JavaScript y revisión estática del SQL y del flujo de descarga. No se probaron consultas contra la base de Render, no se desplegó ni se ejecutó una prueba de PDF porque no se dispone del entorno productivo ni de los logs detallados.
+
 ## Hallazgos y cambios
 
 - Se encontró que `config.example.properties` contenía credenciales reales. Se reemplazaron por valores locales ficticios; las credenciales expuestas deben rotarse en el proveedor de base de datos.

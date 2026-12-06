@@ -3,6 +3,7 @@
 ## Hallazgos y cambios
 
 - Se encontró que `config.example.properties` contenía credenciales reales. Se reemplazaron por valores locales ficticios; las credenciales expuestas deben rotarse en el proveedor de base de datos.
+- Los logs de Render confirmaron que `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` no decodifica a 32 bytes; `UsuarioDAO` falla al descifrar el TOTP antes de comprobar la contraseña. `AuthService` ahora valida esa clave antes de consultar la cuenta y devuelve un aviso accionable en vez de un 500 genérico.
 - La web no tenía una ruta pública de demostración. El acceso nuevo presenta vistas de solo lectura con datos inventados en el navegador; no crea sesión ni consulta ni modifica MySQL.
 - El proyecto tenía cinco roles. Se agregaron `Auditor` (dashboard, reportes y bitácora en consulta) y `Auxiliar de Farmacia` (consulta de inventario, clientes y recetas).
 - Se agregó una migración idempotente para instalaciones existentes y se actualizaron los scripts de base nueva.

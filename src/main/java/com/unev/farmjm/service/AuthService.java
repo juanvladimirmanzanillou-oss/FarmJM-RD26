@@ -32,6 +32,11 @@ public class AuthService {
         if (username == null || username.isBlank() || clave == null || clave.isEmpty()) {
             throw new AuthException("Escriba su usuario y contraseña.", false);
         }
+        // Validar antes de leer usuarios: UsuarioDAO descifra su secreto TOTP al mapear
+        // el registro y una clave inválida provocaría un 500 genérico antes de autenticar.
+        if (!TotpSecretProtector.configurada()) {
+            throw new AuthException("La clave de cifrado 2FA falta o no es válida. Configure FARMJM_SECURITY_TOTP_ENCRYPTION_KEY o security.totp.encryption.key con Base64 URL-safe de 32 bytes.", false);
+        }
         try {
             Usuario u = usuarios.buscarPorUsername(username.trim());
             if (u == null) {
@@ -41,9 +46,6 @@ public class AuthService {
             validarCuenta(u);
             if (!PasswordUtil.verificar(clave, u.getClave())) {
                 throw fallo(u, "Contraseña incorrecta");
-            }
-            if (!u.isTotpActivo() && !TotpSecretProtector.configurada()) {
-                throw new AuthException("Configure FARMJM_SECURITY_TOTP_ENCRYPTION_KEY antes de activar el 2FA.", false);
             }
             return u;
         } catch (SQLException e) {

@@ -164,6 +164,7 @@ log.dir=logs
   $rng.Dispose()
   ```
   Guarde el resultado como `security.totp.encryption.key` en el `config.properties` privado, o como `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` en Render. Respáldelo de forma segura y no lo cambie: sin esa clave no se pueden verificar los secretos 2FA cifrados. Las claves antiguas en texto Base32 se migran al primer acceso correcto después de configurar la clave.
+  En Render, el valor de `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` debe ser únicamente la cadena generada; no incluya el nombre de la propiedad, comillas ni espacios. FarmJM verifica que descodifique a exactamente 32 bytes antes de consultar cuentas.
 - **Prueba de conexión:** ejecute la clase `com.unev.farmjm.db.ConexionBD`; debe imprimir *Conexión exitosa a la base de datos*.
 
 ## 7. Ejecución
@@ -245,6 +246,7 @@ La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Re
 2. En render.com cree un **Web Service**, elija el repositorio, *Language: Docker* e *Instance Type: Free*.
 3. En *Advanced* ponga **Health Check Path** `/health`.
 4. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`), `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta y `FARMJM_PUBLIC_URL` con la URL HTTPS pública del servicio. `render.yaml` declara estos valores sin incluir secretos.
+   Si los logs muestran que la clave 2FA debe contener exactamente 32 bytes, el valor de `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` está vacío, truncado o no es Base64 URL-safe válido. Pegue solo la cadena generada, sin nombre de propiedad ni comillas. Use la misma clave que cifra los secretos TOTP guardados en esa base; cambiarla puede impedir descifrarlos.
 5. Pulse **Deploy**. Al terminar, Render muestra la dirección pública del servicio.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.

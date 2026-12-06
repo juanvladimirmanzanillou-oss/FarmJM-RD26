@@ -7,6 +7,7 @@ const COLORES = ['#0F766E', '#14B8A6', '#B45309', '#14233A', '#047857', '#B91C1C
 let token = sessionStorage.getItem('fjm_token');
 let yo = null;
 let actual = null;
+let appClockTimer = null;
 
 // ---------------------------------------------------------------- API
 async function api(ruta, { metodo, cuerpo, blob } = {}) {
@@ -30,6 +31,8 @@ const puede = (mod, acc) => !!(yo && yo.permisos[mod] && yo.permisos[mod].includ
 
 // ---------------------------------------------------------------- acceso (login + 2FA)
 function vistaLogin(aviso) {
+  if (appClockTimer) { window.clearInterval(appClockTimer); appClockTimer = null; }
+  document.onkeydown = null;
   $('#app').innerHTML = `<div class="login"><form class="card-login" id="f">
     <img class="logo-full" src="/brand-login-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"><p class="muted">Sistema Integral de Farmacia · versión web</p>
     <label for="u">USUARIO</label><input id="u" autocomplete="username" required>
@@ -66,6 +69,8 @@ const DEMO_VISTAS = [
 ];
 
 function vistaDemo() {
+  if (appClockTimer) { window.clearInterval(appClockTimer); appClockTimer = null; }
+  document.onkeydown = null;
   token = null; yo = null; sessionStorage.removeItem('fjm_token');
   $('#app').innerHTML = `<div class="shell demo-shell"><header class="top"><span class="t">FarmJM · Recorrido de demostración</span><span class="sp"></span><span class="chip">Solo lectura</span><button class="btn" id="demo-salir">Volver al acceso</button></header>
     <nav class="side" aria-label="Módulos de demostración"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
@@ -120,25 +125,97 @@ const MODULOS = [
   ['CLIENTES', 'Clientes', '👥', vistaClientes], ['CAJA', 'Caja', '🏛', vistaCaja], ['REPORTES', 'Reportes', '📊', vistaReportes],
   ['USUARIOS', 'Usuarios y Roles', '🔑', vistaUsuarios], ['AUDITORIA', 'Auditoría & Logs', '🛡', vistaAuditoria]
 ];
+const GRUPOS_NAV = [
+  { nombre: 'Inicio', directo: 'DASHBOARD' },
+  { nombre: 'Inventario', modulos: ['INVENTARIO'] },
+  { nombre: 'Facturación', modulos: ['POS'] },
+  { nombre: 'Operaciones', modulos: ['CLIENTES', 'CAJA'] },
+  { nombre: 'Reportes', modulos: ['REPORTES'] },
+  { nombre: 'Administración', modulos: ['USUARIOS', 'AUDITORIA'] }
+];
 
 function vistaApp() {
   const lista = MODULOS.filter(m => puede(m[0], 'VER'));
-  $('#app').innerHTML = `<div class="shell"><header class="top"><span class="t" id="tit"></span><span class="sp"></span>
-    <span class="chip">${esc(yo.rol)}</span><span class="quien muted">${esc(yo.nombre)}</span></header>
-    <nav class="side" aria-label="Principal"><div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
-    ${lista.map(m => `<button class="nav" data-m="${m[0]}" title="${esc(m[1])}"><span class="ico">${m[2]}</span><span class="tx">${esc(m[1])}</span></button>`).join('')}
-    <div class="pie"><b>${esc(yo.nombre)}</b>${esc(yo.rol)}</div><button class="salir" id="s" title="Cerrar sesión">⎋ <span class="tx">Cerrar sesión</span></button></nav>
-    <main id="main"></main></div>`;
-  document.querySelectorAll('.nav').forEach(b => b.onclick = () => ir(b.dataset.m));
+  const nav = GRUPOS_NAV.map(g => {
+    if (g.directo) {
+      const m = lista.find(x => x[0] === g.directo);
+      return m ? `<button class="nav nav-home" data-m="${m[0]}" title="Inicio"><span class="ico">${m[2]}</span><span class="tx">Inicio</span></button>` : '';
+    }
+    const items = (g.modulos || []).map(id => lista.find(m => m[0] === id)).filter(Boolean);
+    if (!items.length) return '';
+    return `<div class="nav-dropdown"><button class="nav-group" type="button" aria-expanded="false"><span>${esc(g.nombre)}</span><span class="nav-chevron">⌄</span></button>
+      <div class="nav-menu" hidden>${items.map(m => `<button class="nav nav-sub" data-m="${m[0]}" type="button"><span class="ico">${m[2]}</span><span class="tx">${esc(m[1])}</span></button>`).join('')}</div></div>`;
+  }).join('');
+  const atajos = [['POS', 'F2', 'Facturar'], ['CAJA', 'F4', 'Arqueo'], ['INVENTARIO', 'F8', 'Inventario']]
+    .filter(([id]) => lista.some(m => m[0] === id));
+  $('#app').innerHTML = `<div class="shell app-shell"><header class="top">
+    <button class="menu-toggle" id="nav-toggle" type="button" aria-label="Contraer menú" title="Contraer menú">☰</button>
+    <span class="t" id="tit">Dashboard</span><span class="top-dot">•</span><time class="top-time" id="clock"></time><span class="sp"></span>
+    <span class="db-status checking" id="db-status"><i></i> Verificando MySQL</span><span class="chip">${esc(yo.rol)}</span>
+    <div class="dash-shortcuts">${atajos.map(([id, tecla, nombre]) => `<button class="shortcut" type="button" data-go="${id}"><kbd>${tecla}</kbd> ${nombre}</button>`).join('')}</div>
+  </header>
+  <nav class="module-nav" aria-label="Módulos principales">${nav}</nav>
+  <aside class="side" aria-label="Perfil y estado de caja">
+    <div class="marca"><img class="marca-img" src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div>
+    <button class="side-caja" id="caja-resumen" type="button" data-go="CAJA" aria-label="Ver estado de caja">
+      <span class="caja-dot"></span><span><b>Caja</b><small>Cargando estado…</small></span><strong>···</strong>
+    </button>
+    <div class="pie"><span class="avatar">${esc((yo.nombre || '?').split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase())}</span><span><b>${esc(yo.nombre)}</b><small>${esc(yo.rol)}</small></span></div>
+    <button class="salir" id="s" title="Cerrar sesión">⎋ <span class="tx">Cerrar sesión</span></button>
+    <small class="side-foot">Farmacia JM v2.0 · Sistema integral</small>
+  </aside>
+  <main id="main"></main></div>`;
+  document.querySelectorAll('.nav[data-m]').forEach(b => b.onclick = () => ir(b.dataset.m));
+  document.querySelectorAll('.nav-group').forEach(b => b.onclick = () => {
+    const menu = b.nextElementSibling;
+    const abrir = menu.hidden;
+    document.querySelectorAll('.nav-menu').forEach(x => { x.hidden = true; x.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+    menu.hidden = !abrir;
+    b.setAttribute('aria-expanded', String(abrir));
+  });
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => ir(b.dataset.go));
+  document.querySelectorAll('.shortcut').forEach(b => b.onclick = () => ir(b.dataset.go));
+  $('#nav-toggle').onclick = () => {
+    const collapsed = $('#app .app-shell').classList.toggle('sidebar-collapsed');
+    $('#nav-toggle').setAttribute('aria-label', collapsed ? 'Expandir menú' : 'Contraer menú');
+  };
+  const actualizarHora = () => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' }); };
+  actualizarHora();
+  if (appClockTimer) window.clearInterval(appClockTimer);
+  appClockTimer = window.setInterval(actualizarHora, 60000);
+  document.onkeydown = ev => {
+    if (ev.target && ev.target.matches('input, textarea, select, [contenteditable="true"]')) return;
+    const destino = { F2: 'POS', F4: 'CAJA', F8: 'INVENTARIO' }[ev.key];
+    if (destino && lista.some(m => m[0] === destino)) { ev.preventDefault(); ir(destino); }
+  };
   $('#s').onclick = salir;
+  api('/caja').then(c => {
+    const db = $('#db-status');
+    if (db) { db.classList.remove('checking'); db.innerHTML = '<i></i> MySQL conectado'; }
+    const caja = $('#caja-resumen');
+    if (!caja) return;
+    caja.classList.toggle('abierta', !!c.abierta);
+    caja.classList.toggle('cerrada', !c.abierta);
+    caja.innerHTML = `<span class="caja-dot"></span><span><b>Caja ${c.abierta ? 'abierta' : 'cerrada'}</b><small>Monto base: ${dinero(c.base)}</small></span><strong>${c.id ? '#' + String(c.id).padStart(3, '0') : '#000'}</strong>`;
+  }).catch(() => {
+    const db = $('#db-status');
+    if (db) { db.classList.remove('checking'); db.classList.add('offline'); db.innerHTML = '<i></i> Sin conexión'; }
+    const caja = $('#caja-resumen');
+    if (caja) caja.innerHTML = '<span class="caja-dot"></span><span><b>Estado de caja</b><small>Consultar en Arqueo</small></span><strong>›</strong>';
+  });
   ir(lista[0][0]);
 }
 
 async function ir(id) {
   const m = MODULOS.find(x => x[0] === id);
   actual = id;
-  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.m === id));
-  $('#tit').textContent = m[1];
+  document.querySelectorAll('.nav[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === id));
+  document.querySelectorAll('.nav-dropdown').forEach(g => {
+    const activa = !!g.querySelector(`.nav[data-m="${id}"]`);
+    g.classList.toggle('group-active', activa);
+    if (activa) { g.querySelector('.nav-menu').hidden = false; g.querySelector('.nav-group').setAttribute('aria-expanded', 'true'); }
+  });
+  $('#tit').textContent = id === 'DASHBOARD' ? 'Dashboard' : m[1];
   $('#main').innerHTML = '<p class="muted">Cargando...</p>';
   try { await m[3]($('#main')); } catch (e) { $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -175,17 +252,43 @@ const badge = (t, c) => `<span class="badge b-${c}">${esc(t)}</span>`;
 // ---------------------------------------------------------------- Dashboard
 async function vistaDashboard(el) {
   const d = await api('/dashboard');
-  const max = Math.max(1, ...d.barras.map(b => b.valor));
-  const total = d.pastel.reduce((a, p) => a + p.valor, 0) || 1;
-  let acum = 0;
-  const gradiente = d.pastel.map((p, i) => { const a = acum; acum += p.valor / total * 100; return `${COLORES[i % 6]} ${a}% ${acum}%`; }).join(',');
-  el.innerHTML = `<div class="dashboard-brand"><img src="/brand-home-farmjm.svg" alt="FarmJM — Tu salud, siempre cerca"></div><h1>Dashboard</h1><p class="muted">${esc(d.subtitulo)}</p>
-    <div class="grid k4" style="margin:.9rem 0">${d.kpis.map(k => `<div class="kpi ${esc(k.nivel)}"><small>${esc(k.etiqueta)}</small><b>${esc(k.valor)}</b></div>`).join('')}</div>
-    <div class="grid g2"><div class="panel"><b>${esc(d.tituloBarras)}</b><div class="barras">${d.barras.map(b =>
-      `<div><span>${b.valor ? Math.round(b.valor).toLocaleString('en-US') : ''}</span><i style="height:${Math.max(1, b.valor / max * 140)}px"></i>${esc(b.etiqueta)}</div>`).join('')}</div></div>
-    <div class="panel"><b>${esc(d.tituloPastel)}</b><div class="pastel"><div class="disco" style="background:conic-gradient(${d.pastel.length ? gradiente : '#E2E8F0 0 100%'})" role="img" aria-label="Gráfico de pastel"></div>
-    <ul class="leyenda">${d.pastel.map((p, i) => `<li><i style="background:${COLORES[i % 6]}"></i>${esc(p.etiqueta)} (${p.valor})</li>`).join('')}</ul></div></div></div>
-    <h2 style="margin:1rem 0 .4rem;font-size:1rem">Actividad reciente</h2>${tabla([['Fecha y hora', m => esc(m.fecha), 'sec'], ['Usuario', m => esc(m.usuario), 'sec'], ['Módulo', m => esc(m.modulo)], ['Acción', m => esc(m.accion)]], d.movimientos, 'Sin actividad reciente')}`;
+  const hora = new Date().getHours();
+  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const nombre = (yo.nombre || '').trim().split(/\s+/)[0];
+  const icono = t => t.includes('venta') ? '▣' : t.includes('factura') ? '▤' : t.includes('vencer') ? '◷' : t.includes('usuario') ? '♧' : t.includes('acceso') ? '⛨' : t.includes('stock') ? '⚠' : '◈';
+  const alertas = d.kpis.filter(k => k.nivel === 'warn' || k.nivel === 'bad');
+  const grafico = graficoVentas(d.barras);
+  el.innerHTML = `<section class="dashboard-heading"><div><h1>${esc(saludo)}${nombre ? ', ' + esc(nombre) : ''}</h1><p class="muted">${esc(d.subtitulo)}</p></div>
+    <button class="refresh-dashboard" id="refresh-dash" type="button" title="Actualizar dashboard" aria-label="Actualizar dashboard">↻</button></section>
+    <section class="dashboard-section-head"><h2>Resumen</h2><p class="muted">Indicadores del sistema</p></section>
+    <section class="grid k4 dashboard-kpis">${d.kpis.map(k => `<article class="dashboard-kpi ${esc(k.nivel)}"><div><span class="kpi-symbol" aria-hidden="true">${icono(k.etiqueta.toLowerCase())}</span><small>${esc(k.etiqueta)}</small></div><b>${esc(k.valor)}</b></article>`).join('')}</section>
+    <section class="dashboard-analytics"><article class="panel dashboard-panel"><h2>${esc(d.tituloBarras)}</h2><p class="muted">Tendencia de los últimos siete días</p>${grafico}</article>
+      <article class="panel dashboard-panel"><h2>Alertas y atención</h2><p class="muted">Indicadores que requieren seguimiento</p><div class="dashboard-alerts">${alertas.length ? alertas.map(k => `<div class="dashboard-alert ${k.nivel === 'bad' ? 'bad' : 'warn'}"><span aria-hidden="true">${k.nivel === 'bad' ? '!' : '⚠'}</span><div><b>${esc(k.etiqueta)}</b><small>${esc(k.valor)}</small></div></div>`).join('') : '<div class="dashboard-alert ok"><span aria-hidden="true">✓</span><div><b>Todo en orden</b><small>No hay indicadores que requieran atención</small></div></div>'}</div></article>
+    </section>
+    <section class="dashboard-activity"><h2>Actividad reciente</h2><p class="muted">Últimos movimientos registrados</p>${tabla([['Fecha y hora', m => esc(m.fecha), 'sec'], ['Usuario', m => esc(m.usuario), 'sec'], ['Módulo', m => esc(m.modulo)], ['Acción', m => esc(m.accion)]], d.movimientos, 'Sin actividad reciente')}</section>`;
+  $('#refresh-dash').onclick = () => vistaDashboard(el).catch(e => { el.querySelector('.dashboard-heading p').textContent = e.message; });
+}
+
+function graficoVentas(datos) {
+  const puntos = Array.isArray(datos) ? datos : [];
+  const width = 720, height = 220, left = 56, right = 12, top = 10, bottom = 34;
+  const maxValor = Math.max(1, ...puntos.map(p => Number(p.valor) || 0));
+  const maxY = Math.ceil(maxValor / 500) * 500 || 500;
+  const innerW = width - left - right, innerH = height - top - bottom;
+  const posiciones = puntos.map((p, i) => ({
+    x: left + (puntos.length < 2 ? innerW / 2 : i * innerW / (puntos.length - 1)),
+    y: top + innerH - ((Number(p.valor) || 0) / maxY) * innerH,
+    etiqueta: p.etiqueta,
+    valor: Number(p.valor) || 0
+  }));
+  const lineas = Array.from({ length: 5 }, (_, i) => {
+    const value = maxY * (4 - i) / 4;
+    const y = top + innerH * i / 4;
+    return `<line class="chart-grid" x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"/><text class="chart-label" x="${left - 8}" y="${y + 4}" text-anchor="end">${Math.round(value).toLocaleString('en-US')}</text>`;
+  }).join('');
+  const line = posiciones.map(p => `${p.x},${p.y}`).join(' ');
+  const circles = posiciones.map(p => `<circle class="chart-point" cx="${p.x}" cy="${p.y}" r="4"/><text class="chart-label chart-x" x="${p.x}" y="${height - 8}" text-anchor="middle">${esc(p.etiqueta)}</text>`).join('');
+  return `<div class="dashboard-chart"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Ventas de los últimos siete días">${lineas}<polyline class="chart-line" points="${line}"/>${circles}</svg></div>`;
 }
 
 // ---------------------------------------------------------------- Inventario

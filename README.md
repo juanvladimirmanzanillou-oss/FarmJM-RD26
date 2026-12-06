@@ -52,7 +52,7 @@ y **autenticación de dos factores (2FA)**. La base de datos está alojada en la
 | 3 | **Modales** (`Stage` con `APPLICATION_MODAL` e `initOwner`) para crear y editar medicamentos, clientes y usuarios; confirmación al eliminar; los errores se muestran dentro del modal y la tabla se actualiza sin reiniciar. |
 | 4 | Siete roles: Administrador, Supervisor, Farmacéutico, Cajero, Encargado de Inventario, Auditor y Auxiliar de Farmacia; permisos comprobados en la vista **y** en servicios. |
 | 5 | **Login con 2FA**: usuario y contraseña, y luego código TOTP de 6 dígitos (Google o Microsoft Authenticator) con código QR. Las semillas 2FA se protegen con AES-256-GCM. Máximo 3 intentos, bloqueo temporal de 5 minutos y **bitácora** de inicios de sesión exitosos y fallidos. |
-| 6 | **Dashboard** con indicadores (KPI), dos gráficos y actividad reciente calculados con consultas a MySQL en segundo plano (`Task`); el contenido cambia según el rol. |
+| 6 | **Dashboard** con indicadores por rol, tendencia de ventas de siete días, alertas de atención y actividad reciente. |
 | 7 | **Escritorio, tableta y teléfono**: el diseño escucha `scene.widthProperty()` y reorganiza menú, tarjetas y tablas. |
 | 8 | **Conexión a la base de datos** con el patrón `ConexionBD → DAO → Servicio → Vista`, `PreparedStatement`, `try-with-resources`, HikariCP, `config.properties` externo y registro de errores en un archivo de log. |
 | 9 | **Base de datos en la nube** (MySQL administrado), ejecutable `.jar` y usuario de prueba por rol. |
@@ -111,6 +111,7 @@ El proyecto incluye dos scripts en la carpeta `sql/`:
 | `sql/farmjm_nube.sql` | **Nube.** Igual, pero sin `CREATE DATABASE` ni `CREATE USER` (en un servicio administrado la base y el usuario ya existen). Borra y recrea las tablas, por lo que puede repetirse. |
 | `sql/migracion_roles_farmacia.sql` | Agrega Cajero y Encargado de Inventario en una instalación existente sin borrar datos. |
 | `sql/migracion_roles_adicionales.sql` | Agrega Auditor y Auxiliar de Farmacia sin borrar datos. |
+| `sql/migracion_roles_completa.sql` | Asegura los siete perfiles del sistema en una base existente; se puede ejecutar más de una vez. |
 | `sql/rotar_usuario_local.sql` | Cambia la contraseña del usuario MySQL local sin borrar la base. Reemplace el marcador antes de ejecutarlo. |
 
 **Base local**
@@ -140,9 +141,9 @@ cp config.example.properties config.properties        # Linux / macOS
 ```properties
 # MySQL local
 db.url=jdbc:mysql://localhost:3306/farmjm?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santo_Domingo
-db.user=farmjm_user
-db.password=LA_CLAVE_UNICA_QUE_CONFIGURO_EN_MYSQL
-security.totp.encryption.key=CLAVE_BASE64_URLSAFE_DE_32_BYTES
+db.user=USUARIO_LOCAL
+db.password=CAMBIAR_POR_UN_SECRETO_LOCAL
+security.totp.encryption.key=BASE64_URLSAFE_DE_32_BYTES
 
 # MySQL en la nube (reemplace servidor, puerto y base)
 # db.url=jdbc:mysql://SERVIDOR:PUERTO/BASE?sslMode=VERIFY_IDENTITY&serverTimezone=America/Santo_Domingo
@@ -245,9 +246,11 @@ La versión web ofrece Dashboard, Punto de Venta, Inventario, Clientes, Caja, Re
 1. Suba el repositorio a GitHub (el `Dockerfile` y `render.yaml` están en la raíz).
 2. En render.com cree un **Web Service**, elija el repositorio, *Language: Docker* e *Instance Type: Free*.
 3. En *Advanced* ponga **Health Check Path** `/health`.
-4. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`), `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta y `FARMJM_PUBLIC_URL` con la URL HTTPS pública del servicio. `render.yaml` declara estos valores sin incluir secretos.
+4. En MySQL Workbench, conéctese a la base indicada por `FARMJM_DB_URL`, seleccione ese esquema y ejecute `sql/migracion_roles_completa.sql` si faltan perfiles. El script no borra usuarios ni roles existentes.
+5. Configure `FARMJM_DB_URL`, `FARMJM_DB_USER`, `FARMJM_DB_PASSWORD`, `FARMJM_DB_POOL_SIZE` (valor `3`), `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` como variable secreta y `FARMJM_PUBLIC_URL` con la URL HTTPS pública del servicio. `render.yaml` declara estos valores sin incluir secretos.
    Si los logs muestran que la clave 2FA debe contener exactamente 32 bytes, el valor de `FARMJM_SECURITY_TOTP_ENCRYPTION_KEY` está vacío, truncado o no es Base64 URL-safe válido. Pegue solo la cadena generada, sin nombre de propiedad ni comillas. Use la misma clave que cifra los secretos TOTP guardados en esa base; cambiarla puede impedir descifrarlos.
-5. Pulse **Deploy**. Al terminar, Render muestra la dirección pública del servicio.
+6. Guarde los cambios, cree un commit y súbalo a la rama conectada al servicio. Si Render tiene Auto-Deploy activo, iniciará el despliegue al recibir ese commit; de lo contrario, pulse **Deploy latest commit**.
+7. Al terminar, abra la URL de Render y verifique el Dashboard y los perfiles desde *Usuarios y Roles*.
 
 > **Plan gratuito:** Render apaga el servicio tras unos 15 minutos sin visitas y la primera visita posterior tarda cerca de un minuto; al apagarse se pierden las sesiones abiertas. Abra la página unos minutos antes de una demostración.
 
@@ -371,3 +374,4 @@ Conforme a las normas de la tarea, se declara el uso de una herramienta de IA co
 ---
 
 © Proyecto académico — UNEV, Programación II, R3 2026.
+

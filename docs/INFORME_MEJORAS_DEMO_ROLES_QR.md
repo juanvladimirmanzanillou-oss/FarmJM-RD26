@@ -1,5 +1,12 @@
 # Informe de revisión: demostración, perfiles, QR y navegación
 
+## Ajuste de Dashboard web y roles para Render
+
+- La web ahora presenta el Dashboard con saludo, fecha/hora, atajos disponibles según el rol, estado de conexión y caja, tarjetas KPI, gráfico de tendencia de siete días y alertas, siguiendo la composición de la referencia visual.
+- La base del proyecto ya contiene los siete roles en las matrices y los scripts de creación. Se agregó `sql/migracion_roles_completa.sql` para insertar idempotentemente cualquier rol faltante en una base existente; el script conserva usuarios y datos.
+- Para que los roles aparezcan en producción, se debe ejecutar esa migración sobre el esquema que usa Render. Guardar y subir el commit a la rama conectada activa el despliegue automático si Auto-Deploy está habilitado.
+- La actualización visual del Dashboard es de solo presentación y reutiliza la respuesta existente de `/api/dashboard`; la indicación de conexión se actualiza con una consulta real a `/api/caja`.
+
 ## Hallazgos y cambios
 
 - Se encontró que `config.example.properties` contenía credenciales reales. Se reemplazaron por valores locales ficticios; las credenciales expuestas deben rotarse en el proveedor de base de datos.
